@@ -213,7 +213,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .log { display: grid; gap: 8px; }
 .entry { display: grid; grid-template-columns: 56px minmax(0,1fr) auto; gap: 12px; align-items: center; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
 .entry .hr { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; }
-.entry .d { color: var(--muted); font-size: .85em; }
+.entry .d { color: var(--muted); font-size: .85em; font-weight: 400; }
 .entry .vol { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
 .chip { display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: .78em; font-weight: 700; }
 .chip.ok { background: var(--ok-soft); color: var(--ok); }
@@ -305,7 +305,7 @@ html.modo-app, html.modo-app body { height: 100%; margin: 0; }
       <li><span class="dot" data-i="steps"></span><div><b>Un paso por pantalla</b><span>Dibujo grande, frase corta y botón grande de Siguiente. Hecho para personas nerviosas o con poca práctica leyendo.</span></div></li>
       <li><span class="dot" data-i="speaker"></span><div><b>Cada paso se escucha</b><span>El botón Escuchar lee el paso en voz alta. En la versión real se usarían audios grabados por las enfermeras del servicio.</span></div></li>
       <li><span class="dot" data-i="hand"></span><div><b>Modo automático</b><span>Con las manos ya lavadas, la app lee cada paso y avanza cuando el familiar pasa la mano una vez frente a la cámara, incluso sin esperar a que termine de leer.</span></div></li>
-      <li><span class="dot" data-i="clock"></span><div><b>Temporizadores</b><span>Lavado de manos, drenaje e infusión llevan su propio reloj con aviso al terminar. Hay un botón para adelantarlo en la demostración.</span></div></li>
+      <li><span class="dot" data-i="clock"></span><div><b>Temporizadores</b><span>Los lavados de manos y el conteo de 5 segundos llevan su propio reloj con aviso al terminar. Hay un botón para adelantarlo en la demostración.</span></div></li>
       <li><span class="dot" data-i="alert"></span><div><b>Señales de alarma</b><span>Si el líquido sale turbio o con sangre, la app lo indica y muestra el teléfono que se configuró.</span></div></li>
       <li><span class="dot" data-i="list"></span><div><b>Registro y recordatorios</b><span>Hora, volumen drenado y aspecto del líquido, guardados en el teléfono. Los horarios salen de la configuración.</span></div></li>
     </ul>
@@ -636,7 +636,7 @@ html.modo-app, html.modo-app body { height: 100%; margin: 0; }
   ];
   const APP_NAME = 'Diálisis Contigo';
   // Versión: PRODUCCIÓN.GRANDE.RELEASE.MENOR (ver CLAUDE.md). Debe ser igual a VERSION en sw.js.
-  const APP_VERSION = '0.0.15.1';
+  const APP_VERSION = '0.0.16.1';
 
   // ---------- Configuración de cada familia ----------
   // Se llena en la configuración inicial y se guarda solo en este teléfono.
@@ -793,6 +793,10 @@ html.modo-app, html.modo-app body { height: 100%; margin: 0; }
   // Suena cada 2 segundos durante un minuto, o hasta que se vuelva a la app.
   function startAlarm() { stopAlarm(); let n = 0; alarmBurst(); alarmT = setInterval(() => { if (++n >= 30 || !document.hidden) { stopAlarm(); return; } alarmBurst(); }, 2000); }
   function stopAlarm() { clearInterval(alarmT); alarmT = null; }
+  function copyText(text, okMsg, failMsg) {
+    try { navigator.clipboard.writeText(text).then(() => toast(okMsg), () => toast(failMsg)); }
+    catch (err) { toast(failMsg); }
+  }
   function toast(msg) {
     const old = document.querySelector('.toast'); if (old) old.remove();
     const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
@@ -1241,14 +1245,15 @@ html.modo-app, html.modo-app body { height: 100%; margin: 0; }
       const sorted = LOG.slice().sort((a, b) => b.t - a.t);
       const todays = sorted.filter(e => dayLabel(e.t) === 'Hoy');
       const tot = todays.reduce((s, e) => s + e.vol, 0);
+      const chip = a => a === 'claro' ? '<span class="chip ok">Claro</span>' : `<span class="chip bad">${a === 'turbio' ? 'Turbio' : 'Con sangre'}</span>`;
       return shell('Mi registro', `
         <div><h2 class="scr">Mi registro</h2><p class="lead">Lleve el teléfono a su consulta para que el equipo lo revise.</p></div>
         <div class="sum"><div><small>Recambios hoy</small><b>${todays.length}</b></div><div><small>Drenado hoy</small><b>${tot.toLocaleString('es')} ml</b></div></div>
         ${sorted.length ? '' : '<div class="note">Todavía no hay recambios anotados. Aparecerán aquí al terminar cada recambio.</div>'}
         <div class="log">
-          ${sorted.map(e => `<div class="entry"><span class="hr">${hm(e.t)}</span><span><span class="d">${dayLabel(e.t)}</span><br>${e.aspect === 'claro' ? '<span class="chip ok">Claro</span>' : `<span class="chip bad">${e.aspect === 'turbio' ? 'Turbio' : 'Con sangre'}</span>`} ${e.ex ? '<span class="chip ex">Ejemplo</span>' : ''}</span><span class="vol">${e.vol ? e.vol.toLocaleString('es') + ' ml' : '—'}</span></div>`).join('')}
+          ${sorted.map(e => `<div class="entry"><span class="hr">${hm(e.t)}</span><span><span class="d">${dayLabel(e.t)}</span><br>${chip(e.aspect)} ${e.ex ? '<span class="chip ex">Ejemplo</span>' : ''}</span><span class="vol">${e.vol ? e.vol.toLocaleString('es') + ' ml' : '—'}${e.peso ? `<br><span class="d">${Number(e.peso).toFixed(1)} kg</span>` : ''}</span></div>`).join('')}
         </div>
-      `, '', { back: 'home' });
+      `, sorted.length ? `<button class="btn ghost wide" id="copy-log">${I.copy} Copiar resumen para consulta</button>` : '', { back: 'home' });
     },
 
     reminders() {
@@ -1546,14 +1551,26 @@ html.modo-app, html.modo-app body { height: 100%; margin: 0; }
         if (first) { LOG = []; saveLog(); go('obDone'); } else { go('settings'); toast('Cambios guardados'); }
         break;
       }
-      case 'copy': {
-        const done = () => toast('Número copiado');
-        try { navigator.clipboard.writeText(CFG.phone).then(done, () => toast('Mantenga presionado el número para copiarlo')); }
-        catch (err) { toast('Mantenga presionado el número para copiarlo'); }
+      case 'copy':
+        copyText(CFG.phone, 'Número copiado', 'Mantenga presionado el número para copiarlo');
         break;
-      }
+      case 'copy-log':
+        copyText(logSummaryText(), 'Resumen copiado', 'No se pudo copiar. Muestre esta pantalla en la consulta.');
+        break;
     }
   });
+  function logSummaryText() {
+    const sorted = LOG.slice().sort((a, b) => b.t - a.t);
+    const todays = sorted.filter(e => dayLabel(e.t) === 'Hoy');
+    const tot = todays.reduce((s, e) => s + e.vol, 0);
+    const asp = a => a === 'claro' ? 'Claro' : (a === 'turbio' ? 'Turbio' : 'Con sangre');
+    const lines = [
+      `Registro de diálisis — ${CFG.patient}`,
+      `Hoy: ${todays.length} ${todays.length === 1 ? 'recambio' : 'recambios'}, ${tot.toLocaleString('es')} ml drenados`,
+      ...sorted.map(e => `${dayLabel(e.t)} ${hm(e.t)} · ${asp(e.aspect)} · ${e.vol ? e.vol.toLocaleString('es') + ' ml' : 'sin volumen'}${e.peso ? ` · ${Number(e.peso).toFixed(1)} kg` : ''}`)
+    ];
+    return lines.join('\n');
+  }
   function readReg() {
     const v = app.querySelector('#vol'), p = app.querySelector('#peso');
     if (v) { const n = parseInt(v.value, 10); if (!isNaN(n)) S.reg.vol = n; }

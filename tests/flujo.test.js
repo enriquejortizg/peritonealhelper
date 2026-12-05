@@ -138,20 +138,37 @@ const NSTEPS = STEPS_SRC.match(/\{ pic:/g).length + (STEPS_SRC.match(/\{ title:/
   for (let i = 0; i < 5; i++) click({ data: { check: String(i) } });
   click({ data: { go: 'step' } });
   ok(has('disabled title="Todavía no hay video'), 'Paso sin video: botón Ver video deshabilitado');
-  for (let i = 0; i < NSTEPS; i++) click({ id: 'next' });
+  let sawParts = false;
+  for (let i = 0; i < NSTEPS; i++) {
+    if (has('Conozca las partes') && has('Línea blanca')) sawParts = true;
+    click({ id: 'next' });
+  }
+  ok(sawParts, 'Incluye el paso Conozca las partes con su lista');
   // Se prueban varios colores antes del correcto: debe quedar una sola entrada, con la última opción.
   click({ data: { aspect: 'turbio' } });
   click({ data: { go: 'aspect' } });
   click({ data: { aspect: 'sangre' } });
   click({ data: { go: 'aspect' } });
   click({ data: { aspect: 'claro' } });
+  inputs['peso'] = '68.5';
   click({ id: 'save' });
   const log1 = JSON.parse(store['dp-log']);
-  ok(has('¡Recambio terminado!') && log1.length === 1 && log1[0].aspect === 'claro' && log1[0].vol === 2000, 'Probar varios colores deja una sola entrada con la última opción');
+  ok(has('¡Recambio terminado!') && log1.length === 1 && log1[0].aspect === 'claro' && log1[0].vol === 2000 && log1[0].peso === 68.5, 'Probar varios colores deja una sola entrada con la última opción y guarda el peso');
   click({ data: { go: 'home' } });
   ok(has('<b>1 de 3</b>'), 'Inicio: 1 de 3 recambios hoy');
+  click({ data: { go: 'log' } });
+  let copied = '';
+  navigator.clipboard = { writeText: t => { copied = t; return Promise.resolve(); } };
+  ok(has('68.5 kg') && has('id="copy-log"'), 'Mi registro muestra el peso y el botón para copiar resumen');
+  click({ id: 'copy-log' });
+  await Promise.resolve();
+  ok(copied.includes('Don José Pérez') && copied.includes('68.5 kg') && copied.includes('Claro'), 'Copiar resumen incluye paciente, aspecto y peso');
+  click({ data: { go: 'home' } });
   click({ data: { go: 'alarms' } });
   ok(has('33 1234 5678') && !has('Número de ejemplo'), 'Alarmas muestran el teléfono configurado');
+  ok(has('Se rompió la línea del paciente'), 'Alarmas incluyen la ruptura de línea del paciente');
+  click({ data: { open: 'linea' } });
+  ok(has('Es una emergencia'), 'La alarma de línea rota explica la emergencia');
 
   // Recambio interrumpido: se retoma al reabrir, e Inicio pide confirmación
   click({ data: { go: 'home' } });
