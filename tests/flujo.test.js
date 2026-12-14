@@ -163,6 +163,35 @@ const NSTEPS = STEPS_SRC.match(/\{ pic:/g).length + (STEPS_SRC.match(/\{ title:/
   click({ id: 'copy-log' });
   await Promise.resolve();
   ok(copied.includes('Don José Pérez') && copied.includes('68.5 kg') && copied.includes('Claro'), 'Copiar resumen incluye paciente, aspecto y peso');
+
+  // Recambios con alarma: se puede anotar el volumen, y si no se anota, los totales no se rompen.
+  const recambio = () => {
+    click({ data: { go: 'home' } });
+    click({ data: { go: 'prep' } });
+    for (let i = 0; i < 5; i++) click({ data: { check: String(i) } });
+    click({ data: { go: 'step' } });
+    for (let i = 0; i < NSTEPS; i++) click({ id: 'next' });
+  };
+  recambio();
+  click({ data: { aspect: 'turbio' } });
+  ok(has('Atención: líquido turbio') && has('data-go="register"'), 'La alarma ofrece anotar cuánto salió');
+  click({ data: { go: 'home' } });
+  click({ data: { go: 'log' } });
+  click({ id: 'copy-log' });
+  await Promise.resolve();
+  ok(!has('NaN') && !copied.includes('NaN') && has('Turbio') && has('2000 ml'), 'Un recambio con alarma sin volumen no rompe "Drenado hoy" ni el resumen');
+  recambio();
+  click({ data: { aspect: 'sangre' } });
+  click({ data: { go: 'register' } });
+  ok(has('Atención: líquido con sangre') && has('Líquido que salió') && attr('vol') === '2000' && has('data-go="alert"'), 'Desde la alarma se anota el volumen, con 2000 ml por defecto y Atrás a la alarma');
+  inputs['vol'] = '1800';
+  click({ id: 'save' });
+  const log2 = JSON.parse(store['dp-log']), last2 = log2[log2.length - 1];
+  ok(log2.length === 3 && last2.aspect === 'sangre' && last2.vol === 1800, 'Se guarda el volumen sin perder el aspecto de alarma');
+  ok(has('¡Recambio terminado!') && has('No olvide llamar al hospital') && has('33 1234 5678') && !has('la bolsa en la basura'), 'Al terminar con alarma recuerda llamar y no dice que bote la bolsa');
+  click({ data: { go: 'home' } });
+  click({ data: { go: 'log' } });
+  ok(has('3800 ml') && !has('NaN'), 'Drenado hoy suma solo los volúmenes anotados');
   click({ data: { go: 'home' } });
   click({ data: { go: 'alarms' } });
   ok(has('33 1234 5678') && !has('Número de ejemplo'), 'Alarmas muestran el teléfono configurado');
@@ -197,7 +226,7 @@ const NSTEPS = STEPS_SRC.match(/\{ pic:/g).length + (STEPS_SRC.match(/\{ title:/
   ok(!has('¿Volver al inicio?') && has('Lavado de manos quirúrgico'), '"No, seguir" vuelve al mismo paso');
   click({ data: { act: 'home-ask' } });
   click({ data: { act: 'home-yes' } });
-  ok(has('Hola, familia') && !store['dp-progress'] && JSON.parse(store['dp-log']).length === 1, '"Sí, ir al inicio" descarta el progreso sin anotar nada');
+  ok(has('Hola, familia') && !store['dp-progress'] && JSON.parse(store['dp-log']).length === 3, '"Sí, ir al inicio" descarta el progreso sin anotar nada');
 
   click({ data: { go: 'settings' } });
   click({ data: { act: 'edit' } });
@@ -205,7 +234,7 @@ const NSTEPS = STEPS_SRC.match(/\{ pic:/g).length + (STEPS_SRC.match(/\{ title:/
   click({ data: { pick: 'count:1' } });
   click({ id: 'ob-next' });
   click({ id: 'ob-save' });
-  ok(has('Ajustes') && JSON.parse(store['dp-config']).count === 1 && JSON.parse(store['dp-log']).length === 1, 'Editar en Ajustes conserva el registro');
+  ok(has('Ajustes') && JSON.parse(store['dp-config']).count === 1 && JSON.parse(store['dp-log']).length === 3, 'Editar en Ajustes conserva el registro');
 
   ok(has('GPL-3.0') && has('Código fuente'), 'Ajustes muestra la licencia libre y el enlace al código');
   click({ data: { act: 'reset' } });

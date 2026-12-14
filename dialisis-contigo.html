@@ -638,7 +638,7 @@ html.modo-app, html.modo-app body { height: 100%; margin: 0; }
   ];
   const APP_NAME = 'Diálisis Contigo';
   // Versión: PRODUCCIÓN.GRANDE.RELEASE.MENOR (ver CLAUDE.md). Debe ser igual a VERSION en sw.js.
-  const APP_VERSION = '0.0.17.2';
+  const APP_VERSION = '0.0.18.1';
 
   // ---------- Configuración de cada familia ----------
   // Se llena en la configuración inicial y se guarda solo en este teléfono.
@@ -700,6 +700,8 @@ html.modo-app, html.modo-app body { height: 100%; margin: 0; }
     if (!e) { e = { id: S.session.id, t: Date.now() }; LOG.push(e); }
     Object.assign(e, fields); saveLog();
   }
+  // Suma lo drenado. Una entrada puede no tener volumen (p. ej., si se salió en la pantalla de alarma sin anotarlo).
+  const volTotal = list => list.reduce((s, e) => s + (Number(e.vol) || 0), 0);
   try { S.large = localStorage.getItem('dp-large') === '1'; } catch (e) {}
 
   const app = document.getElementById('app');
@@ -1183,8 +1185,10 @@ html.modo-app, html.modo-app body { height: 100%; margin: 0; }
     },
 
     register() {
+      const normal = S.aspect === 'claro', a = ALARMS.find(x => x.key === S.aspect);
       return shell('Anotar', `
-        <div class="banner ok"><b>El líquido se ve normal</b><span>Ahora anote cuánto salió.</span></div>
+        ${normal ? '<div class="banner ok"><b>El líquido se ve normal</b><span>Ahora anote cuánto salió.</span></div>'
+          : `<div class="banner alarm"><b>Atención: ${a.title.toLowerCase()}</b><span>Anote cuánto salió. Al equipo le sirve saberlo.</span></div>`}
         <div class="field">
           <label for="vol">Líquido que salió (ml)</label>
           <div class="stepper"><button data-adj="vol" data-d="-50" aria-label="Menos 50">−</button><input id="vol" inputmode="numeric" value="${S.reg.vol}"><button data-adj="vol" data-d="50" aria-label="Más 50">+</button></div>
@@ -1195,7 +1199,7 @@ html.modo-app, html.modo-app body { height: 100%; margin: 0; }
           <div class="stepper"><button data-adj="peso" data-d="-0.1" aria-label="Menos 0.1">−</button><input id="peso" inputmode="decimal" placeholder="—" value="${S.reg.peso === '' ? '' : Number(S.reg.peso).toFixed(1)}"><button data-adj="peso" data-d="0.1" aria-label="Más 0.1">+</button></div>
           <span class="hint">Opcional. Una vez al día, en ayunas.</span>
         </div>
-      `, `<button class="btn" id="save">${I.check} Guardar y terminar</button>`, { back: 'aspect' });
+      `, `<button class="btn" id="save">${I.check} Guardar y terminar</button>`, { back: normal ? 'aspect' : 'alert' });
     },
 
     finished() {
@@ -1209,7 +1213,8 @@ html.modo-app, html.modo-app body { height: 100%; margin: 0; }
         <div class="pic" style="background:var(--ok-soft);color:var(--ok)"><svg viewBox="0 0 160 120" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><circle cx="80" cy="60" r="44"/><path d="M58 62l15 15 30-32"/></svg></div>
         <h2 class="scr" style="text-align:center">¡Recambio terminado!</h2>
         <p class="lead" style="text-align:center">Quedó anotado en su registro.${nr ? ` El próximo es a las <b>${nr.h}</b>.` : ''}</p>
-        <div class="note">Tire el líquido usado en el inodoro y la bolsa en la basura. Lávese las manos otra vez.</div>
+        ${S.aspect !== 'claro' ? `<div class="banner alarm"><b>No olvide llamar al hospital</b><span>${ALARMS.find(x => x.key === S.aspect).todo}</span></div>${callCard()}` : ''}
+        <div class="note">${S.aspect === 'claro' ? 'Tire el líquido usado en el inodoro y la bolsa en la basura. ' : ''}Lávese las manos otra vez.</div>
       `, `<button class="btn" data-go="home">${I.home} Volver al inicio</button>`);
     },
 
@@ -1221,7 +1226,10 @@ html.modo-app, html.modo-app body { height: 100%; margin: 0; }
         ${sayBtn(`Atención. ${a.title}. ${a.what} ${a.todo}`)}
         ${callCard()}
         <div class="note">${S.practice ? 'Esto es una práctica: no se anotó en el registro.' : `El recambio quedó anotado como <b>${a.title.toLowerCase()}</b> en su registro, para que el equipo lo vea.`}</div>
-      `, `<button class="btn ghost" data-go="home" style="flex:1">${I.home} Inicio</button>`, { back: 'aspect' });
+      `, `<div class="stack">
+        <button class="btn" data-go="register">Anotar cuánto salió ${I.next}</button>
+        <button class="btn ghost wide" data-go="home">${I.home} Inicio</button>
+      </div>`, { back: 'aspect' });
     },
 
     alarms() {
@@ -1246,7 +1254,7 @@ html.modo-app, html.modo-app body { height: 100%; margin: 0; }
     log() {
       const sorted = LOG.slice().sort((a, b) => b.t - a.t);
       const todays = sorted.filter(e => dayLabel(e.t) === 'Hoy');
-      const tot = todays.reduce((s, e) => s + e.vol, 0);
+      const tot = volTotal(todays);
       const chip = a => a === 'claro' ? '<span class="chip ok">Claro</span>' : `<span class="chip bad">${a === 'turbio' ? 'Turbio' : 'Con sangre'}</span>`;
       return shell('Mi registro', `
         <div><h2 class="scr">Mi registro</h2><p class="lead">Lleve el teléfono a su consulta para que el equipo lo revise.</p></div>
@@ -1537,7 +1545,7 @@ html.modo-app, html.modo-app body { height: 100%; margin: 0; }
       case 't-reset': resetTimer(STEPS[S.step].timer); render(); break;
       case 'save':
         readReg();
-        { const f = { vol: S.reg.vol, aspect: 'claro' }; if (S.reg.peso !== '') f.peso = S.reg.peso; upsertLog(f); }
+        { const f = { vol: S.reg.vol, aspect: S.aspect }; if (S.reg.peso !== '') f.peso = S.reg.peso; upsertLog(f); }
         go('finished'); break;
       case 'ob-next': {
         const err = readOb(); if (err) { toast(err); break; }
@@ -1564,7 +1572,7 @@ html.modo-app, html.modo-app body { height: 100%; margin: 0; }
   function logSummaryText() {
     const sorted = LOG.slice().sort((a, b) => b.t - a.t);
     const todays = sorted.filter(e => dayLabel(e.t) === 'Hoy');
-    const tot = todays.reduce((s, e) => s + e.vol, 0);
+    const tot = volTotal(todays);
     const asp = a => a === 'claro' ? 'Claro' : (a === 'turbio' ? 'Turbio' : 'Con sangre');
     const lines = [
       `Registro de diálisis — ${CFG.patient}`,
