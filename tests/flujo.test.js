@@ -150,10 +150,14 @@ const NSTEPS = STEPS_SRC.match(/\{ pic:/g).length + (STEPS_SRC.match(/\{ title:/
   click({ data: { aspect: 'sangre' } });
   click({ data: { go: 'aspect' } });
   click({ data: { aspect: 'claro' } });
+  ok(has('data-conc="1.5" aria-pressed="true"'), 'La concentración propone 1,5 % la primera vez');
   inputs['peso'] = '68.5';
+  click({ data: { conc: '2.5' } });
+  ok(has('data-conc="2.5" aria-pressed="true"') && attr('peso') === '68.5', 'Elegir otra concentración no borra el peso escrito');
   click({ id: 'save' });
   const log1 = JSON.parse(store['dp-log']);
-  ok(has('¡Recambio terminado!') && log1.length === 1 && log1[0].aspect === 'claro' && log1[0].vol === 2000 && log1[0].peso === 68.5, 'Probar varios colores deja una sola entrada con la última opción y guarda el peso');
+  ok(has('¡Recambio terminado!') && log1.length === 1 && log1[0].aspect === 'claro' && log1[0].vol === 2000 && log1[0].peso === 68.5 && log1[0].conc === '2.5', 'Probar varios colores deja una sola entrada con la última opción y guarda el peso y la concentración');
+  ok(has('Balance de este recambio') && has('<b>0 ml</b>'), 'Al terminar muestra el balance del recambio');
   click({ data: { go: 'home' } });
   ok(has('<b>1 de 3</b>'), 'Inicio: 1 de 3 recambios hoy');
   click({ data: { go: 'log' } });
@@ -184,6 +188,7 @@ const NSTEPS = STEPS_SRC.match(/\{ pic:/g).length + (STEPS_SRC.match(/\{ title:/
   click({ data: { aspect: 'sangre' } });
   click({ data: { go: 'register' } });
   ok(has('Atención: líquido con sangre') && has('Líquido que salió') && attr('vol') === '2000' && has('data-go="alert"'), 'Desde la alarma se anota el volumen, con 2000 ml por defecto y Atrás a la alarma');
+  ok(has('data-conc="2.5" aria-pressed="true"'), 'La concentración propone la última que se usó');
   inputs['vol'] = '1800';
   click({ id: 'save' });
   const log2 = JSON.parse(store['dp-log']), last2 = log2[log2.length - 1];
@@ -192,6 +197,10 @@ const NSTEPS = STEPS_SRC.match(/\{ pic:/g).length + (STEPS_SRC.match(/\{ title:/
   click({ data: { go: 'home' } });
   click({ data: { go: 'log' } });
   ok(has('3800 ml') && !has('NaN'), 'Drenado hoy suma solo los volúmenes anotados');
+  ok(has('Balance hoy') && has('<b>−200 ml</b>') && has('2,5 %'), 'Balance hoy suma lo que salió menos lo que entró, sin contar el recambio sin volumen');
+  click({ id: 'copy-log' });
+  await Promise.resolve();
+  ok(copied.includes('balance (UF) −200 ml') && copied.includes('(UF −200 ml)') && copied.includes('bolsa 2,5 %'), 'El resumen copiable incluye el balance y la concentración');
   click({ data: { go: 'home' } });
   click({ data: { go: 'alarms' } });
   ok(has('33 1234 5678') && !has('Número de ejemplo'), 'Alarmas muestran el teléfono configurado');
