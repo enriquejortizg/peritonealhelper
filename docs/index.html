@@ -13,9 +13,18 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <!-- /solo-app -->
+<!-- solo-app: fuentes guardadas con la app (docs/fonts, licencia OFL), para que se vean igual sin internet -->
+<style>
+@font-face { font-family: 'Atkinson Hyperlegible'; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/atkinson-400.woff2) format('woff2'); }
+@font-face { font-family: 'Atkinson Hyperlegible'; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/atkinson-700.woff2) format('woff2'); }
+@font-face { font-family: 'Lexend'; font-style: normal; font-weight: 100 900; font-display: swap; src: url(fonts/lexend.woff2) format('woff2'); }
+</style>
+<!-- /solo-app -->
+<!-- solo-presentacion: la versión de presentación es un solo archivo, así que usa las fuentes de Google
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Lexend:wght@500;600;700&display=swap">
+/solo-presentacion -->
 <style>
 /* Layout: notas de presentación a la izquierda + la app dentro de un teléfono a la derecha; en móvil, la app ocupa la pantalla y las notas van debajo */
 :root {
@@ -294,6 +303,15 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .danger b { color: var(--alarm); }
 .danger > span { color: var(--muted); font-size: .92em; }
 .danger .row { display: flex; gap: 8px; }
+.danger.backup { border-color: var(--line); }
+.danger.backup b { color: var(--ink); }
+.sec { font: 700 1.05em var(--font-display); margin: 6px 0 0; }
+.week { display: grid; gap: 4px; }
+.wrow { display: grid; grid-template-columns: 1.15fr .95fr 1fr .95fr; gap: 6px; align-items: center; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); font-variant-numeric: tabular-nums; }
+.wrow span:not(:first-child) { text-align: right; }
+.wrow.head { background: none; color: var(--muted); font-size: .8em; padding-block: 0; }
+.wrow.bad { background: var(--alarm-soft); }
+.wrow.bad span:first-child { color: var(--alarm); font-weight: 700; }
 .scan { position: relative; width: 100%; max-width: 260px; aspect-ratio: 1; margin: 8px auto; border-radius: 20px; border: 3px solid var(--accent); background: var(--surface-2); padding: 26px; overflow: hidden; color: var(--ink); }
 .scan svg { width: 100%; height: 100%; display: block; }
 .scan .beam { position: absolute; left: 0; right: 0; top: 10%; height: 3px; background: var(--accent); box-shadow: 0 0 12px var(--accent); animation: beam 1.4s ease-in-out infinite alternate; }
@@ -656,7 +674,7 @@ html.modo-app, html.modo-app body { height: 100%; margin: 0; }
   ];
   const APP_NAME = 'Diálisis Contigo';
   // Versión: PRODUCCIÓN.GRANDE.RELEASE.MENOR (ver CLAUDE.md). Debe ser igual a VERSION en sw.js.
-  const APP_VERSION = '0.0.19.1';
+  const APP_VERSION = '0.0.20.1';
 
   // ---------- Configuración de cada familia ----------
   // Se llena en la configuración inicial y se guarda solo en este teléfono.
@@ -1294,13 +1312,26 @@ html.modo-app, html.modo-app body { height: 100%; margin: 0; }
       const todays = sorted.filter(e => dayLabel(e.t) === 'Hoy');
       const tot = volTotal(todays);
       const chip = a => a === 'claro' ? '<span class="chip ok">Claro</span>' : `<span class="chip bad">${a === 'turbio' ? 'Turbio' : 'Con sangre'}</span>`;
+      // La lista muestra los últimos 30 días; lo anterior sigue guardado y va en la copia de seguridad.
+      const since = dayStart(Date.now()) - 29 * 864e5, shown = sorted.filter(e => e.t >= since);
+      const days = weekDays(), tr = weightTrend(days);
+      const week = sorted.length ? `
+        <h3 class="sec">Últimos 7 días</h3>
+        <div class="week" role="table" aria-label="Últimos 7 días">
+          <div class="wrow head" role="row"><span role="columnheader">Día</span><span role="columnheader">Recambios</span><span role="columnheader">Balance</span><span role="columnheader">Peso</span></div>
+          ${days.map(d => `<div class="wrow${d.alarm ? ' bad' : ''}" role="row"><span role="cell">${d.label}${d.alarm ? ' ⚠' : ''}</span><span role="cell">${d.n} de ${CFG.count}</span><span role="cell">${d.uf != null ? fmtUF(d.uf) : '—'}</span><span role="cell">${d.peso != null ? d.peso.toFixed(1) + ' kg' : '—'}</span></div>`).join('')}
+        </div>
+        ${tr ? `<div class="note"><b>Peso en 7 días:</b> ${trendText(tr)}</div>` : ''}
+        <h3 class="sec">Cada recambio</h3>` : '';
       return shell('Mi registro', `
         <div><h2 class="scr">Mi registro</h2><p class="lead">Lleve el teléfono a su consulta para que el equipo lo revise.</p></div>
         <div class="sum"><div><small>Recambios hoy</small><b>${todays.length}</b></div><div><small>Drenado hoy</small><b>${tot.toLocaleString('es')} ml</b></div><div class="wide"><small>Balance hoy (salió menos entró)</small><b>${fmtUF(ufTotal(todays))}</b></div></div>
         ${sorted.length ? '' : '<div class="note">Todavía no hay recambios anotados. Aparecerán aquí al terminar cada recambio.</div>'}
+        ${week}
         <div class="log">
-          ${sorted.map(e => `<div class="entry"><span class="hr">${hm(e.t)}</span><span><span class="d">${dayLabel(e.t)}</span><br>${chip(e.aspect)} ${e.conc ? `<span class="chip">${concLabel(e.conc)}</span>` : ''} ${e.ex ? '<span class="chip ex">Ejemplo</span>' : ''}</span><span class="vol">${e.vol ? e.vol.toLocaleString('es') + ' ml' : '—'}${ufOf(e) != null ? `<br><span class="d">${fmtUF(ufOf(e))}</span>` : ''}${e.peso ? `<br><span class="d">${Number(e.peso).toFixed(1)} kg</span>` : ''}</span></div>`).join('')}
+          ${shown.map(e => `<div class="entry"><span class="hr">${hm(e.t)}</span><span><span class="d">${dayLabel(e.t)}</span><br>${chip(e.aspect)} ${e.conc ? `<span class="chip">${concLabel(e.conc)}</span>` : ''} ${e.ex ? '<span class="chip ex">Ejemplo</span>' : ''}</span><span class="vol">${e.vol ? e.vol.toLocaleString('es') + ' ml' : '—'}${ufOf(e) != null ? `<br><span class="d">${fmtUF(ufOf(e))}</span>` : ''}${e.peso ? `<br><span class="d">${Number(e.peso).toFixed(1)} kg</span>` : ''}</span></div>`).join('')}
         </div>
+        ${shown.length < sorted.length ? '<div class="note">Aquí se ven los últimos 30 días. Los recambios anteriores siguen guardados y van en la copia de seguridad (Ajustes).</div>' : ''}
       `, sorted.length ? `<button class="btn ghost wide" id="copy-log">${I.copy} Copiar resumen para consulta</button>` : '', { back: 'home' });
     },
 
@@ -1323,6 +1354,7 @@ html.modo-app, html.modo-app body { height: 100%; margin: 0; }
       `, `<div class="stack">
         <button class="btn" data-act="start">Empezar ${I.next}</button>
         <button class="btn ghost wide" data-go="obScan">${I.qr} Tengo un código del hospital</button>
+        <button class="link" data-act="backup-open">Ya tenía la app: recuperar una copia</button>
       </div>`);
     },
 
@@ -1408,6 +1440,12 @@ html.modo-app, html.modo-app body { height: 100%; margin: 0; }
         </div>
         <button class="btn ghost wide" data-act="edit">Cambiar la configuración</button>
         <button class="btn ghost wide" data-act="practice">${I.play} Practicar un recambio</button>
+        <div class="danger backup">
+          <b>Copia de seguridad</b>
+          <span>Guarda el registro en un archivo del teléfono. Si se borra la app o cambia de teléfono, puede recuperarlo. Hágalo una vez por semana.</span>
+          <button class="btn ghost wide" data-act="backup-save">Guardar copia</button>
+          <button class="btn ghost wide" data-act="backup-open">Recuperar copia</button>
+        </div>
         <div class="danger">
           <b>Empezar como familia nueva</b>
           <span>Borra la configuración y el registro de este teléfono. Sirve para mostrar la instalación desde cero.</span>
@@ -1536,6 +1574,8 @@ html.modo-app, html.modo-app body { height: 100%; margin: 0; }
         case 'auto-resume': AUTO.tap = false; autoRead('Seguimos en modo automático.'); break;
         case 'auto-exit': autoExit(); stopSpeak(); render(); toast('Salió del modo automático.'); break;
         case 'reset': S.confirmReset = true; render(); break;
+        case 'backup-save': backupSave(); break;
+        case 'backup-open': backupOpen(); break;
         case 'reset-no': S.confirmReset = false; render(); break;
         case 'reset-yes':
           try { localStorage.removeItem('dp-config'); localStorage.removeItem('dp-log'); } catch (err) {}
@@ -1597,7 +1637,7 @@ html.modo-app, html.modo-app body { height: 100%; margin: 0; }
         const first = !CFG, d = S.draft;
         const prevOn = h => { const r = CFG && CFG.reminders.find(x => x.h === h); return r ? r.on : true; };
         CFG = Object.assign(clone(d), { reminders: d.times.map(h => ({ h, on: prevOn(h) })) });
-        saveCfg();
+        saveCfg(); requestPersist();
         if (first) { LOG = []; saveLog(); go('obDone'); } else { go('settings'); toast('Cambios guardados'); }
         break;
       }
@@ -1614,12 +1654,96 @@ html.modo-app, html.modo-app body { height: 100%; margin: 0; }
     const todays = sorted.filter(e => dayLabel(e.t) === 'Hoy');
     const tot = volTotal(todays);
     const asp = a => a === 'claro' ? 'Claro' : (a === 'turbio' ? 'Turbio' : 'Con sangre');
+    const days = weekDays(), tr = weightTrend(days), from = days[6].t;
     const lines = [
       `Registro de diálisis — ${CFG.patient}`,
       `Hoy: ${todays.length} ${todays.length === 1 ? 'recambio' : 'recambios'}, ${tot.toLocaleString('es')} ml drenados, balance (UF) ${fmtUF(ufTotal(todays))}`,
-      ...sorted.map(e => `${dayLabel(e.t)} ${hm(e.t)} · ${asp(e.aspect)} · ${e.vol ? e.vol.toLocaleString('es') + ' ml' : 'sin volumen'}${ufOf(e) != null ? ` (UF ${fmtUF(ufOf(e))})` : ''}${e.conc ? ` · bolsa ${concLabel(e.conc)}` : ''}${e.peso ? ` · ${Number(e.peso).toFixed(1)} kg` : ''}`)
+      '',
+      'Últimos 7 días (recambios · balance UF · peso):',
+      ...days.map(d => `${d.label}: ${d.n}/${CFG.count} · ${d.uf != null ? 'UF ' + fmtUF(d.uf) : 'UF —'} · ${d.peso != null ? Number(d.peso).toFixed(1) + ' kg' : 'sin peso'}${d.alarm ? ' · ALARMA' : ''}`),
+      ...(tr ? [`Peso en 7 días: ${trendText(tr)}`] : []),
+      '',
+      'Recambios de los últimos 7 días:',
+      ...sorted.filter(e => e.t >= from).map(e => `${dayLabel(e.t)} ${hm(e.t)} · ${asp(e.aspect)} · ${e.vol ? e.vol.toLocaleString('es') + ' ml' : 'sin volumen'}${ufOf(e) != null ? ` (UF ${fmtUF(ufOf(e))})` : ''}${e.conc ? ` · bolsa ${concLabel(e.conc)}` : ''}${e.peso ? ` · ${Number(e.peso).toFixed(1)} kg` : ''}`)
     ];
     return lines.join('\n');
+  }
+
+  // ---------- Últimos 7 días ----------
+  const dayStart = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  // Un resumen por día, de hoy hacia atrás: recambios, balance (solo de los que tienen volumen), último peso y si hubo alarma.
+  function weekDays() {
+    const today = dayStart(Date.now());
+    return Array.from({ length: 7 }, (_, i) => {
+      const d0 = new Date(today); d0.setDate(d0.getDate() - i);
+      const d1 = new Date(d0); d1.setDate(d1.getDate() + 1);
+      const es = LOG.filter(e => e.t >= d0.getTime() && e.t < d1.getTime()).sort((a, b) => a.t - b.t);
+      const withVol = es.filter(e => ufOf(e) != null), pesos = es.filter(e => e.peso);
+      return {
+        t: d0.getTime(), n: es.length,
+        label: i === 0 ? 'Hoy' : i === 1 ? 'Ayer' : d0.toLocaleDateString('es', { weekday: 'short', day: 'numeric' }),
+        uf: withVol.length ? ufTotal(withVol) : null,
+        peso: pesos.length ? Number(pesos[pesos.length - 1].peso) : null,
+        alarm: es.some(e => e.aspect && e.aspect !== 'claro')
+      };
+    });
+  }
+  // Tendencia del peso: el primero y el último de los 7 días.
+  function weightTrend(days) {
+    const w = days.filter(d => d.peso != null).reverse();
+    if (!w.length) return null;
+    const a = w[0].peso, b = w[w.length - 1].peso;
+    return { a, b, n: w.length, diff: Math.round((b - a) * 10) / 10 };
+  }
+  const trendText = tr => tr.n < 2 ? `${tr.b.toFixed(1)} kg (falta otro día para comparar)`
+    : `${tr.diff > 0 ? `subió ${tr.diff.toFixed(1)} kg` : tr.diff < 0 ? `bajó ${(-tr.diff).toFixed(1)} kg` : 'se mantuvo igual'} (de ${tr.a.toFixed(1)} a ${tr.b.toFixed(1)} kg)`;
+
+  // ---------- Copia de seguridad ----------
+  // Pide al navegador que no borre los datos de la app cuando falte espacio.
+  function requestPersist() { try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {} }
+  // Guarda la configuración y todo el registro en un archivo (queda en Descargas).
+  function backupSave() {
+    const data = { app: 'dialisis-contigo', version: APP_VERSION, at: Date.now(), config: CFG, log: LOG };
+    try {
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+      const a = document.createElement('a');
+      a.href = url; a.download = `dialisis-contigo-copia-${new Date().toISOString().slice(0, 10)}.json`;
+      if (document.body) document.body.appendChild(a);
+      a.click(); if (a.remove) a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      toast('Copia guardada en Descargas.');
+    } catch (e) { toast('No se pudo guardar la copia.'); }
+  }
+  // Junta el registro de la copia con el del teléfono, sin repetir recambios. La configuración de la copia
+  // solo se usa si el teléfono todavía no tiene una. Devuelve cuántos recambios agregó, o null si no es una copia.
+  function backupApply(text) {
+    let d; try { d = JSON.parse(text); } catch (e) { return null; }
+    if (!d || d.app !== 'dialisis-contigo' || !Array.isArray(d.log)) return null;
+    const key = e => e.id || e.t, have = new Set(LOG.map(key));
+    let added = 0;
+    d.log.forEach(e => { if (e && e.t && !have.has(key(e))) { LOG.push(e); have.add(key(e)); added++; } });
+    saveLog();
+    if (!CFG && d.config && d.config.patient) {
+      try { localStorage.setItem('dp-config', JSON.stringify(d.config)); } catch (e) {}
+      CFG = loadCfg();
+    }
+    return added;
+  }
+  function backupOpen() {
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = '.json,application/json';
+    inp.onchange = () => {
+      const f = inp.files && inp.files[0]; if (!f) return;
+      f.text().then(txt => {
+        const n = backupApply(txt);
+        if (n == null) { toast('Ese archivo no es una copia de Diálisis Contigo.'); return; }
+        if (!CFG) { toast('La copia no trae la configuración. Configúrela con la enfermera.'); return; }
+        requestPersist();
+        go(S.screen === 'welcome' ? 'home' : S.screen);
+        toast(`Copia recuperada: ${n} ${n === 1 ? 'recambio agregado' : 'recambios agregados'}.`);
+      }, () => toast('No se pudo leer el archivo.'));
+    };
+    inp.click();
   }
   function readReg() {
     const v = app.querySelector('#vol'), p = app.querySelector('#peso');
@@ -1648,6 +1772,7 @@ html.modo-app, html.modo-app body { height: 100%; margin: 0; }
   try { if (localStorage.getItem('dp-voz')) { localStorage.removeItem('dp-voz'); indexedDB.deleteDatabase('/vosk'); } } catch (e) {}
 
   const resumed = restoreProgress();
+  if (CFG) requestPersist();
   render();
   if (resumed) toast(S.practice ? 'Continuamos la práctica donde la dejó.' : 'Continuamos el recambio donde lo dejó.');
   // Si el recambio iba en modo automático, sigue en modo automático.

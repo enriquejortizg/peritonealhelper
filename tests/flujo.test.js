@@ -31,8 +31,14 @@ global.document = {
   // video y canvas para la cámara simulada del modo automático (ver CAM más abajo).
   createElement: tag => tag === 'video' ? { setAttribute() {}, play: () => Promise.resolve(), readyState: 2 }
     : tag === 'canvas' ? { getContext: () => ({ drawImage() {}, getImageData: () => ({ data: CAM.frame }) }) }
+    // input: el selector de archivo de "Recuperar copia"; a: el enlace que descarga "Guardar copia".
+    : tag === 'input' ? (FILES.input = { click() {} })
+    : tag === 'a' ? { click() { FILES.saved++; }, remove() {} }
     : { remove() {}, set textContent(v) { toastMsg = v; } }
 };
+const FILES = { input: null, saved: 0, blob: null };
+URL.createObjectURL = b => { FILES.blob = b; return 'blob:copia'; };
+URL.revokeObjectURL = () => {};
 global.window = global; global.navigator = {};
 // Cámara simulada: la imagen que "ve" es CAM.frame; open cuenta las cámaras encendidas.
 const frame = v => new Uint8ClampedArray(32 * 24 * 4).fill(v);
@@ -201,6 +207,26 @@ const NSTEPS = STEPS_SRC.match(/\{ pic:/g).length + (STEPS_SRC.match(/\{ title:/
   click({ id: 'copy-log' });
   await Promise.resolve();
   ok(copied.includes('balance (UF) −200 ml') && copied.includes('(UF −200 ml)') && copied.includes('bolsa 2,5 %'), 'El resumen copiable incluye el balance y la concentración');
+
+  // Últimos 7 días y copia de seguridad
+  ok(has('Últimos 7 días') && has('<span role="cell">Hoy ⚠</span>') && has('3 de 3') && !has('Peso en 7 días: </b>subió'), 'Mi registro muestra los últimos 7 días y marca el día con alarma');
+  click({ data: { go: 'settings' } });
+  click({ data: { act: 'backup-save' } });
+  const backup = JSON.parse(await FILES.blob.text());
+  ok(FILES.saved === 1 && backup.app === 'dialisis-contigo' && backup.log.length === 3 && backup.config.patient === 'Don José Pérez' && toastMsg.includes('Descargas'), 'Guardar copia descarga un archivo con la configuración y el registro');
+  const daysAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); d.setHours(9, 0, 0, 0); return d.getTime(); };
+  const old = { app: 'dialisis-contigo', log: [backup.log[0], { id: 'a3', t: daysAgo(3), aspect: 'claro', vol: 2100, conc: '1.5', peso: 67 }, { id: 'a40', t: daysAgo(40), aspect: 'claro', vol: 1990 }] };
+  const restore = async text => { click({ data: { act: 'backup-open' } }); FILES.input.files = [{ text: () => Promise.resolve(text) }]; FILES.input.onchange(); await new Promise(r => setTimeout(r, 20)); };
+  await restore('no es una copia');
+  ok(toastMsg.includes('no es una copia') && JSON.parse(store['dp-log']).length === 3, 'Recuperar un archivo que no es copia avisa y no cambia nada');
+  await restore(JSON.stringify(old));
+  ok(toastMsg.includes('2 recambios agregados') && JSON.parse(store['dp-log']).length === 5, 'Recuperar copia agrega solo los recambios que faltan');
+  click({ data: { go: 'log' } });
+  ok(has('+100 ml') && has('67.0 kg') && has('subió 1.5 kg (de 67.0 a 68.5 kg)'), 'Los 7 días muestran el balance y el peso de cada día, y la tendencia del peso');
+  ok(!has('1990 ml') && has('los últimos 30 días'), 'La lista muestra solo los últimos 30 días y avisa que lo anterior sigue guardado');
+  click({ id: 'copy-log' });
+  await Promise.resolve();
+  ok(copied.includes('Últimos 7 días') && copied.includes('Peso en 7 días: subió 1.5 kg') && copied.includes('ALARMA') && !copied.includes('1990'), 'El resumen copiable trae los 7 días, la tendencia del peso y no lo antiguo');
   click({ data: { go: 'home' } });
   click({ data: { go: 'alarms' } });
   ok(has('33 1234 5678') && !has('Número de ejemplo'), 'Alarmas muestran el teléfono configurado');
@@ -235,7 +261,7 @@ const NSTEPS = STEPS_SRC.match(/\{ pic:/g).length + (STEPS_SRC.match(/\{ title:/
   ok(!has('¿Volver al inicio?') && has('Lavado de manos quirúrgico'), '"No, seguir" vuelve al mismo paso');
   click({ data: { act: 'home-ask' } });
   click({ data: { act: 'home-yes' } });
-  ok(has('Hola, familia') && !store['dp-progress'] && JSON.parse(store['dp-log']).length === 3, '"Sí, ir al inicio" descarta el progreso sin anotar nada');
+  ok(has('Hola, familia') && !store['dp-progress'] && JSON.parse(store['dp-log']).length === 5, '"Sí, ir al inicio" descarta el progreso sin anotar nada');
 
   click({ data: { go: 'settings' } });
   click({ data: { act: 'edit' } });
@@ -243,13 +269,17 @@ const NSTEPS = STEPS_SRC.match(/\{ pic:/g).length + (STEPS_SRC.match(/\{ title:/
   click({ data: { pick: 'count:1' } });
   click({ id: 'ob-next' });
   click({ id: 'ob-save' });
-  ok(has('Ajustes') && JSON.parse(store['dp-config']).count === 1 && JSON.parse(store['dp-log']).length === 3, 'Editar en Ajustes conserva el registro');
+  ok(has('Ajustes') && JSON.parse(store['dp-config']).count === 1 && JSON.parse(store['dp-log']).length === 5, 'Editar en Ajustes conserva el registro');
 
   ok(has('GPL-3.0') && has('Código fuente'), 'Ajustes muestra la licencia libre y el enlace al código');
   click({ data: { act: 'reset' } });
   ok(has('Sí, borrar todo'), 'Reiniciar pide confirmación');
   click({ data: { act: 'reset-yes' } });
   ok(has('Bienvenidos') && !store['dp-config'] && !store['dp-log'], 'Reinicio vuelve a familia nueva');
+  ok(has('data-act="backup-open"'), 'La bienvenida ofrece recuperar una copia');
+  await restore(JSON.stringify(backup));
+  ok(has('Hola, familia de Don José Pérez') && JSON.parse(store['dp-log']).length === 3, 'Recuperar la copia en un teléfono nuevo trae la configuración y el registro');
+  click({ data: { act: 'reset-yes' } });
 
   click({ data: { go: 'obScan' } });
   ok(has('Escanee el código'), 'Pantalla del código QR');
