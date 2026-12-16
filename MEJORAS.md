@@ -22,28 +22,27 @@ Al terminar un punto, márquelo con `[x]`, anote la versión y muévalo a "Hecho
 - [ ] Revisar con la enfermera si agregar el aspecto "con hilos o fibrina" y la presión arterial (opcional).
 
 ### 2. Sin internet y datos guardados
-- [ ] `sw.js`: al abrir, hoy intenta primero la red (`fetch` de la navegación). Con mala señal la app tarda en abrir.
-  Cambiar a "primero lo guardado y actualizar por detrás", o ponerle un límite de 2 a 3 s a la red.
-- [ ] Fuentes de Google (`<link>` en `docs/index.html`): guardarlas junto a la app o usar fuentes del sistema
-  (sin internet la primera vez se ven otras fuentes, y se avisa a un tercero).
-- [ ] Pedir `navigator.storage.persist()` para que el navegador no borre el registro.
-- [ ] "Guardar copia" y "Recuperar copia" del registro y la configuración en un archivo (Ajustes).
-- [ ] Limitar el crecimiento del registro (archivar o resumir lo que tenga más de unos 90 días).
+Hecho en 0.0.20.1 (ver "Hecho"). Nota: el registro **no se borra** nunca solo, porque son datos clínicos;
+ocupa poco (unos 150 KB por año). Mi registro muestra los últimos 30 días y lo anterior va en la copia.
 
 ### 3. Uso diario
-- [ ] Resumen de los **últimos 7 días** en Mi registro y en el resumen copiable (balance diario y tendencia del peso).
 - [ ] Aviso en Inicio cuando un recambio se atrasó (más de 2 h de su hora sin anotar nada).
-- [ ] Esconder "Ver video" mientras ningún paso tenga `video` (un botón gris confunde).
+- Descartado por el usuario: esconder "Ver video" cuando el paso no tiene video. Los botones se quedan.
 
 ### 4. Accesibilidad y código
 - [ ] `#app` tiene `aria-live="polite"` y se reescribe completo en cada `render()`: un lector de pantalla lee todo
   cada vez. Anunciar solo el título y mover el foco a él.
 - [ ] Separar el contenido (`PREP`, `STEPS`, `ALARMS`) en un `contenido.json`, para que la enfermera revise
   solo textos y para tener versiones por hospital. Implica ajustar `sw.js`, la presentación y la prueba.
-- [ ] Más pruebas del registro (balance, concentración, totales por día).
+- [ ] Más pruebas del registro (concentración con varias marcas, cambio de día a medianoche).
 
 ## Hecho
 - [x] 0.0.18.1: los recambios con alarma también anotan cuánto salió (2000 ml por defecto); "Drenado hoy" y el
   resumen ya no muestran `NaN`; al terminar con alarma recuerda llamar y no dice que bote la bolsa.
 - [x] 0.0.19.1: balance (ultrafiltración) por recambio y por día en Mi registro, la pantalla final y el resumen copiable;
   concentración de la bolsa en Anotar (`CONCS`, la última usada por defecto).
+- [x] 0.0.20.1: la app abre la versión guardada si la red tarda más de 2,5 s (`NET_WAIT` en `sw.js`); fuentes
+  guardadas con la app (`docs/fonts`, licencia OFL; la presentación sigue usando las de Google); `storage.persist()`;
+  "Guardar copia" y "Recuperar copia" (Ajustes y bienvenida); Mi registro muestra los últimos 30 días; resumen de
+  los **últimos 7 días** (recambios, balance, peso y días con alarma) con la tendencia del peso, también en el
+  resumen copiable; prueba nueva `tests/sw.test.js`.

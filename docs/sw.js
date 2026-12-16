@@ -1,9 +1,12 @@
 // Diálisis Contigo · Copyright (C) 2026 Enrique Ortiz · SPDX-License-Identifier: GPL-3.0-or-later
 // Service worker de Diálisis Contigo: guarda la app en el teléfono para que abra sin internet.
 // Debe ser igual a APP_VERSION en index.html (la prueba lo comprueba). Al cambiarla, los teléfonos descargan la app nueva.
-const VERSION = '0.0.19.1';
+const VERSION = '0.0.20.1';
 const APP_CACHE = 'app-' + VERSION;
-const FONT_CACHE = 'fuentes';
+// Desde 0.0.20.1 las fuentes vienen con la app (fonts/); "fuentes" era la caché de las de Google.
+const OLD_FONT_CACHE = 'fuentes';
+// Cuánto se espera a la red al abrir la app antes de usar la versión guardada.
+const NET_WAIT = 2500;
 
 const APP_FILES = [
   './',
@@ -12,7 +15,10 @@ const APP_FILES = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/maskable-512.png',
-  './icons/apple-touch-icon.png'
+  './icons/apple-touch-icon.png',
+  './fonts/atkinson-400.woff2',
+  './fonts/atkinson-700.woff2',
+  './fonts/lexend.woff2'
 ];
 
 self.addEventListener('install', event => {
@@ -23,7 +29,7 @@ self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
       // "voz" era la caché de la voz sin internet, que se quitó en 0.0.12.1.
-      .then(keys => Promise.all(keys.filter(k => (k.startsWith('app-') && k !== APP_CACHE) || k === 'voz').map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => (k.startsWith('app-') && k !== APP_CACHE) || k === 'voz' || k === OLD_FONT_CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -42,28 +48,26 @@ self.addEventListener('fetch', event => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  // Fuentes de Google: se guardan la primera vez que hay internet.
-  if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
-    event.respondWith(
-      caches.open(FONT_CACHE).then(cache =>
-        cache.match(req).then(hit => {
-          const net = fetch(req).then(res => { if (res.ok || res.type === 'opaque') cache.put(req, res.clone()); return res; }).catch(() => hit);
-          return hit || net;
-        })
-      )
-    );
-    return;
-  }
-
   if (url.origin !== self.location.origin) return;
 
-  // Pantalla principal: intenta traer la versión nueva; sin internet usa la guardada.
+  // Pantalla principal: intenta traer la versión nueva, pero si la red tarda más de NET_WAIT
+  // (mala señal) o falla, abre la guardada. Lo que llegue tarde de la red se guarda para la próxima vez.
   if (req.mode === 'navigate') {
-    event.respondWith(
-      fetch(req)
-        .then(res => { const copy = res.clone(); caches.open(APP_CACHE).then(c => c.put('./index.html', copy)); return res; })
-        .catch(() => caches.match('./index.html'))
-    );
+    const net = fetch(req).then(res => {
+      if (res.ok) { const copy = res.clone(); caches.open(APP_CACHE).then(c => c.put('./index.html', copy)); }
+      return res;
+    });
+    event.waitUntil(net.catch(() => {}));
+    event.respondWith(new Promise(resolve => {
+      let done = false;
+      const useCache = () => caches.match('./index.html').then(hit => {
+        if (done) return;
+        if (hit) { done = true; resolve(hit); }
+        else net.then(r => { if (!done) { done = true; resolve(r); } }, () => {});   // nunca se guardó: esperar a la red
+      });
+      const timer = setTimeout(useCache, NET_WAIT);
+      net.then(res => { if (!done) { done = true; clearTimeout(timer); resolve(res); } }, () => { clearTimeout(timer); useCache(); });
+    }));
     return;
   }
 
