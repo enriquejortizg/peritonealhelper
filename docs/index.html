@@ -114,6 +114,9 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .next small { font-size: .82em; opacity: .9; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
 .next .t { font-family: var(--font-display); font-size: 2.3em; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
 .next .sub { font-size: .95em; opacity: .92; }
+.late { background: var(--warn-soft); border: 2px solid var(--warn); border-radius: 20px; padding: 16px; display: grid; gap: 8px; }
+.late > b { display: flex; align-items: center; gap: 8px; color: var(--warn); font-family: var(--font-display); font-size: 1.2em; }
+.late > b svg { width: 24px; height: 24px; }
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .tile { border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); border-radius: 18px; padding: 16px 12px; min-height: 128px; font: 700 1em var(--font-body); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; }
 .tile svg { width: 44px; height: 44px; color: var(--accent); }
@@ -351,12 +354,19 @@ html.modo-app, html.modo-app body { height: 100%; margin: 0; }
   <div class="device"><div class="device-inner"><div id="app" aria-live="polite"></div></div></div>
 </div>
 
+<!-- Textos, horarios, teléfono y bolsas: se editan en contenido.js (la versión de presentación lo trae copiado aquí) -->
+<script src="contenido.js"></script>
 <script>
 // Diálisis Contigo · Copyright (C) 2026 Enrique Ortiz
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Software libre: puede redistribuirlo o modificarlo según la Licencia Pública General de GNU, versión 3
 // o (a su elección) cualquier versión posterior. Se distribuye SIN NINGUNA GARANTÍA. Ver el archivo LICENSE.
 (function () {
+  // Sin contenido.js (no se pudo cargar o tiene un error de escritura) la app no puede mostrar nada.
+  if (!window.CONTENIDO) {
+    document.getElementById('app').innerHTML = '<p style="padding:24px;font-size:1.2em">No se pudo cargar la guía. Cierre la app y vuelva a abrirla con internet. Si sigue igual, llame al hospital.</p>';
+    return;
+  }
   // ---------- Iconos ----------
   const I = {
     logo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5c3.5 4.5 6 7.8 6 11a6 6 0 0 1-12 0c0-3.2 2.5-6.5 6-11z"/><path d="M9 14.5h6M12 11.5v6"/></svg>',
@@ -525,169 +535,28 @@ html.modo-app, html.modo-app body { height: 100%; margin: 0; }
   };
   const fluid = (fillColor, op, dots) => `<svg viewBox="0 0 64 64"><path d="M16 6h32v36a16 16 0 0 1-32 0z" fill="none" stroke="currentColor" stroke-width="3.5"/><path d="M16 24h32v18a16 16 0 0 1-32 0z" fill="${fillColor}" fill-opacity="${op}"/>${dots || ''}</svg>`;
 
-  // ---------- Contenido (en revisión) ----------
-  // Pasos dictados por una enfermera del servicio (27/11/2026). Falta la aprobación formal del equipo de nefrología.
-  // "Antes de empezar". Cada punto tiene un detalle (botón de información) con lo que hay que hacer
-  // para darlo por cumplido. Pendiente de validar con el equipo de nefrología.
-  //   label: texto de la lista · items: qué hacer · ask: lo que hay que confirmar con la enfermera (opcional)
-  const PREP = [
-    {
-      label: 'El paciente se bañó y se lavó las manos',
-      items: [
-        'El paciente se baña antes del recambio.',
-        'Si hay costras alrededor del orificio del catéter, las lava en el baño con un pedazo de jabón que usa solo para eso.',
-        'Se lava bien las manos con agua y jabón.'
-      ]
-    },
-    {
-      label: 'La habitación está cerrada y solo con lo necesario',
-      items: [
-        'Deje en la habitación solo lo estrictamente necesario. Saque las cajas.',
-        'Cierre las puertas y las ventanas.',
-        'Apague el ventilador y el aire acondicionado, mejor media hora antes.',
-        'Si el cuarto está húmedo, trate de secarlo.',
-        'Saque a las mascotas.',
-        'Pida que nadie entre ni salga durante el recambio.'
-      ]
-    },
-    {
-      label: 'Uñas cortas, sin anillos, reloj ni pulseras',
-      items: [
-        'Las uñas, cortas y sin esmalte.',
-        'Quítese anillos, pulseras y reloj.',
-        'Súbase las mangas hasta el codo.'
-      ]
-    },
-    {
-      label: 'La mesa 1 está limpia y con todo el material',
-      items: [
-        'Limpie la mesa 1 con una limpieza normal.',
-        'Ponga encima dos bolsas completas, con la concentración que le indicó el médico: una para usar y otra de repuesto, por si una se cae o tiene una fuga.',
-        'Ponga también los pañitos, la pinza, el Exsept, el alcohol y la bandeja.',
-        'Prepare una segunda mesa aparte: la mesa 2. Ahí va todo lo que ya limpió.'
-      ]
-    },
-    {
-      label: 'Lavé en la bandeja el Exsept, la pinza y el alcohol',
-      items: [
-        'En la bandeja, lave el Exsept, la pinza y el frasco de alcohol con agua y el jabón antiséptico del programa.'
-      ]
-    }
-  ];
-  // Cada paso puede tener video: ruta del archivo, por ejemplo video: 'videos/lavado-manos.mp4'.
-  // Sin video, el botón "Ver video" aparece deshabilitado.
-  //   items: lista corta opcional, se muestra numerada en la misma pantalla y se lee con Escuchar.
-  //   subs: subpasos con pantalla propia, para los pasos que hay que explicar uno por uno.
-  //     Cada subpaso: { title, text (opcional), tip (opcional), pic (opcional, si no usa el del paso), video (opcional) }.
-  //     El paso se muestra primero con el resumen y el reloj, y luego cada subpaso en su pantalla.
-  //   subLabel: cómo se llama cada subpaso en pantalla ("Movimiento 3 de 8"). Por defecto, "Parte".
-  const WASH = 'Frote las manos hasta que termine el reloj';
-  // Textos: frases cortas, una idea por frase. El texto no repite el título, porque se leen seguidos.
-  // Desde 0.0.14.1 se agregan detalles y "porqués" de un video de enfermería usado como referencia.
-  const STEPS = [
-    { pic: 'hands', title: 'Lave el lavamanos', text: 'Use jabón y enjuáguelo.' },
-    { pic: 'mask', title: 'Póngase la mascarilla', text: 'Usted y el paciente. Debe tapar nariz y boca.', tip: 'Protege de los microbios de la boca y la nariz, que causan infecciones. No la toque más. Si la toca, lávese las manos.' },
-    { pic: 'faucet', title: 'Primer lavado de manos', text: 'Use agua y jabón. Enjuague con las manos hacia arriba. No las sacuda: el agua sucia volvería a los dedos.', tip: 'Séquese con una servilleta, igual que se lavó. Cierre el grifo con ella y bótela. Deje otra servilleta sobre la llave del grifo, para no tocarla en los otros lavados.', timer: 60, timerLabel: WASH },
-    { pic: 'cloth', title: 'Doble el paño', text: 'Use un paño solo para la diálisis. Dóblelo dos veces, en cuadrado. Cada cara es para una cosa.',
-      items: ['Cara 1: la que se ve.', 'Cara 2: el otro lado.', 'Caras 3 y 4: voltee el segundo doblez.', 'Cara 5: ábralo. Use el lado que nunca tocó.'] },
-    { pic: 'table', title: 'Cara 1: limpie la mesa 2', text: 'Ponga alcohol en el paño, no en la mesa: así no levanta polvo. Limpie de adentro hacia afuera. Termine con los bordes, donde empezó.', tip: 'El último borde es el que tiene delante, porque lo roza con el cuerpo.' },
-    { pic: 'inspect', title: 'Cara 2: limpie las bolsas', text: 'Limpie de lo más grande a lo más pequeño: primero las bolsas. Ponga alcohol en la cara 2.',
-      subs: [
-        { title: 'El frente', text: 'De arriba hacia abajo, sin devolverse. Pase por todos los pliegues.' },
-        { title: 'Los bordes', text: 'Todos los bordes, también el de abajo.' },
-        { title: 'El otro lado', text: 'Voltee la bolsa. Limpie el otro lado igual.' },
-        { title: 'Déjela en la mesa 2', text: 'Limpie la esquina por donde la agarró. Lo que toque, lo limpia.' },
-        { title: 'La bolsa de repuesto', text: 'Limpie la otra bolsa igual. Sirve si una se cae o tiene una fuga.' }
-      ] },
-    { pic: 'bottle', title: 'Cara 3: limpie el Exsept', text: 'Ponga alcohol en la cara 3. Frote la base. Suba dando vueltas hasta la tapa.', tip: 'Quite la tapa con el paño, sin tocarla. Déjela boca abajo, aparte. Ponga el Exsept en la mesa 2.' },
-    { pic: 'clampopen', title: 'Cara 4: limpie la pinza', text: 'Ponga alcohol en la cara 4. Límpiela abierta, también los dientes. Limpie los dos lados. Déjela en la mesa 2.' },
-    { pic: 'pole', title: 'Cara 5: limpie el paral', text: 'Abra el paño. Ponga alcohol en el lado que nunca tocó. Limpie lo que va a sostener la bolsa.',
-      subs: [
-        { title: 'La parte de arriba', text: 'Donde se cuelga la bolsa. Límpiela de adentro hacia afuera, sin devolverse.' },
-        { title: 'El tubo', text: 'Bájelo dando vueltas, hasta las patas.' }
-      ] },
-    { pic: 'trash', title: 'Bote el paño', text: 'No se vuelve a usar.' },
-    { pic: 'hands', title: 'Segundo lavado de manos', text: 'Use agua y jabón. Séquese con un pañito limpio.', tip: 'Este lavado es para abrir el empaque y preparar la línea.', timer: 60, timerLabel: WASH },
-    { pic: 'pack', title: 'Abra el empaque', text: 'Rásguelo por la primera pestaña. Si no se abre todo, use la segunda. Deje el material a su derecha, para no tumbar nada al sacarlo.', tip: 'Todavía no saque nada.' },
-    { pic: 'line', title: 'Prepare la línea del paciente', text: 'Ponga un pañito limpio. Saque la línea de la fajita y póngala encima. Déjela lista: después del lavado solo tendrá que agarrarla y conectar.', tip: 'Revise que la línea esté cerrada: las dos marcas quedan alineadas. El paciente puede ayudar.' },
-    { pic: 'look', title: 'Mire el orificio', text: 'Mire la piel donde sale el catéter. No debe tener costras, líquido ni pus.', tip: 'Si ve líquido, pus o la piel roja, avise a la doctora.' },
-    { pic: 'line', title: 'Rocíe la línea con alcohol', text: 'La línea que está sobre el pañito.' },
-    { pic: 'hands', title: 'Lavado de manos quirúrgico', text: 'Use agua y jabón durante 5 minutos. Tenga las manos a la altura del pecho. Haga cada movimiento 10 veces.', tip: 'Puede cerrar el grifo mientras frota. Si le falta jabón, ponga un poco más.', timer: 5 * 60, timerLabel: 'Lave hasta que termine el reloj', subLabel: 'Movimiento',
-      subs: [
-        { title: 'Palma con palma', text: 'Hágalo 10 veces.' },
-        { title: 'Palma con dorso', text: 'En las dos manos. Hágalo 10 veces.' },
-        { title: 'Dedo por dedo', text: 'Hágalo 10 veces.' },
-        { title: 'Uñas y cutícula', text: 'Hágalo 10 veces.' },
-        { title: 'Candadito', text: 'Entrelace los dedos: así termina de limpiar las uñas. Hágalo 10 veces.' },
-        { title: 'Los pulgares', text: 'Frótelos con los dedos de la misma mano, siempre hacia afuera. Hágalo 10 veces.' },
-        { title: 'Entre los dedos', text: 'Hacia afuera y luego hacia adentro. Hágalo 10 veces.' },
-        { title: 'De la muñeca al codo', text: 'En círculos, con las manos hacia arriba. Hágalo 10 veces.' }
-      ] },
-    { pic: 'hands', title: 'Enjuague y seque', text: 'Primero enjuague y después seque.', tip: 'Si el lavamanos está fuera del cuarto, cúbrase las manos con la servilleta en el camino. Abra la puerta con ella.',
-      subs: [
-        { title: 'Enjuague', text: 'Las manos no se tocan. Empiece por las manos y siga hacia el codo. No las sacuda.' },
-        { title: 'Seque', pic: 'dry', text: 'Con un pañito limpio, a toquecitos, sin frotar. Use una cara para cada mano. Primero las manos, luego hacia el codo.' }
-      ] },
-    { pic: 'handsup', title: 'No toque nada más', text: 'Desde ahora, tenga las manos hacia arriba. Toque solo el material, ni su cara.', tip: 'Si toca algo, lávese las manos otra vez.' },
-    { pic: 'inspect', title: 'Saque la bolsa y revísela', text: 'Saque el paquete con la mano que más usa. Bote el empaque. Revise tres cosas:',
-      items: ['El color del tapón: es la concentración.', 'La fecha de vencimiento.', 'Que no tenga fugas.'], tip: 'Si tiene una fuga, use la bolsa de repuesto.' },
-    { pic: 'pack', title: 'Separe la bolsa de drenaje', text: 'Las puntas de las líneas no deben tocar nada.',
-      subs: [
-        { title: 'Voltee el paquete', text: 'Quite los precintos. Bótelos a la derecha, sin pasar sobre el material.' },
-        { title: 'Quite la envoltura', text: 'Es la bolsa que cubre la bolsa de drenaje.' },
-        { title: 'Despegue las líneas', text: 'Sepárelas de la bolsa. Las puntas no deben tocar nada.' },
-        { title: 'Despegue la bolsa de drenaje', text: 'Si queda pegada, el líquido no sale bien. Esta bolsa sí puede tocar abajo.' }
-      ] },
-    { pic: 'parts', title: 'Conozca las partes', text: 'Así entiende mejor los pasos que siguen.',
-      items: ['Línea blanca: la de infusión. Trae el líquido nuevo.', 'Línea verde: la de drenaje. Lleva el líquido a la bolsa de abajo.', 'Acople verde: está en la línea blanca. Se usa en la conexión.', 'Cámara azul.', 'Acople rojo: se usa en la desconexión.', 'Obturador inviolable: va junto al acople rojo. Se usa solo para desconectar.', 'Línea de transferencia: la del paciente.'] },
-    { pic: 'fill', title: 'Cuelgue la bolsa', text: 'En el paral va solo la bolsa de solución. La de drenaje va en el suelo.' },
-    { pic: 'clamp', title: 'Ponga la pinza', text: 'En la línea blanca. Es la línea de infusión.' },
-    { pic: 'grip', title: 'Sostenga las líneas', text: 'Agarre la línea blanca por el acople verde. No roce la punta. Ponga la cámara azul entre el índice y el dedo del medio. Con el pulgar, sostenga la línea del paciente. Con los otros dedos, sostenga las demás líneas.' },
-    { pic: 'connect', title: 'Quite los tapones y ponga Exsept', text: 'Empiece por el tapón más lejos del paciente.', tip: 'No toque las puntas.',
-      subs: [
-        { title: 'El primer tapón', text: 'Aflójelo y quítelo. Ponga un puff de Exsept, a unos 10 centímetros.' },
-        { title: 'El tapón del paciente', text: 'Aflójelo y quítelo. Ponga un puff de Exsept en la punta.' }
-      ] },
-    { pic: 'connect', title: 'Conecte', text: 'Hágalo sin apuro. Lo importante es hacerlo seguro.', tip: 'Cuide de no halar el catéter.' },
-    { pic: 'drain', title: 'Drene el líquido', text: 'Abra la línea del paciente. Si sale líquido, espere a que salga todo. Luego cierre la línea.', tip: 'Termina cuando el líquido deja de salir.' },
-    { pic: 'flush', title: 'Saque el aire de la línea', text: 'Deje cerrada la línea del paciente. Rompa el acople verde y quite la pinza. Cuente hasta 5: el aire se va a la bolsa de drenaje. Luego ponga la pinza en la línea de drenaje.', tip: 'El aire en la barriga duele mucho.', timer: 5, timerLabel: 'Cuente hasta 5' },
-    { pic: 'fill', title: 'Pase el líquido nuevo', text: 'Revise que no haya aire en la línea blanca. Abra la línea del paciente. Deje pasar todo el líquido.', tip: 'Termina cuando la bolsa queda vacía.' },
-    { pic: 'disconnect', title: 'Desconecte', text: 'Siga estos pasos en orden.', tip: 'El líquido se queda en la barriga el tiempo que dijo el médico.',
-      subs: [
-        { title: 'Cierre la línea del paciente' },
-        { title: 'Cierre el obturador inviolable' },
-        { title: 'Ponga la pinza en las dos líneas', text: 'Así no se moja.' },
-        { title: 'Baje la bolsa' },
-        { title: 'Rompa el acople rojo' },
-        { title: 'Acorte la línea y guárdela en la fajita' }
-      ] },
-    { pic: 'scale', title: 'Pese y mire el líquido', text: 'Pese la bolsa de drenaje y mire el líquido. Luego le preguntamos cómo se ve.', tip: 'Lleve su registro a cada consulta.' }
-  ];
-  const ALARMS = [
-    { key: 'turbio', title: 'Líquido turbio', icon: fluid('#c9b27a', '.9', '<g fill="#8a7440"><circle cx="26" cy="38" r="2"/><circle cx="36" cy="44" r="2"/><circle cx="30" cy="50" r="2"/><circle cx="40" cy="34" r="2"/></g>'), what: 'Puede ser una infección (peritonitis).', todo: 'Guarde la bolsa sin tirarla y llame hoy mismo al hospital.' },
-    { key: 'sangre', title: 'Líquido con sangre', icon: fluid('#c0392b', '.65'), what: 'Puede tener varias causas.', todo: 'Guarde la bolsa y llame al hospital para avisar.' },
-    { key: 'nodrena', title: 'El líquido no sale', icon: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 21h16"/><path d="M5 5l14 14"/></svg>', what: 'La línea puede estar doblada o tapada.', todo: 'Revise que la línea esté abierta y sin dobleces, y que la bolsa de drenaje esté despegada. Si sigue sin salir, llame al hospital.' },
-    { key: 'fiebre', title: 'Fiebre o escalofríos', icon: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0z"/><path d="M12 9v8"/></svg>', what: 'Puede ser una infección.', todo: 'Tome la temperatura y llame al hospital.' },
-    { key: 'dolor', title: 'Dolor fuerte de panza', icon: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M8.5 9.5l2 1M15.5 9.5l-2 1M9 16c1.8-1.5 4.2-1.5 6 0"/></svg>', what: 'Sobre todo si viene con líquido turbio.', todo: 'Llame al hospital. No espere al día siguiente.' },
-    { key: 'orificio', title: 'Orificio rojo o con pus', icon: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7" stroke-dasharray="2 3"/><path d="M12 15v6"/></svg>', what: 'La piel alrededor del catéter está roja, hinchada, duele o sale pus.', todo: 'Mantenga limpio el orificio y llame al hospital.' },
-    { key: 'linea', title: 'Se rompió la línea del paciente', icon: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 12h6M15 12h6"/><path d="M10 8l2 4-2 4M14 8l-2 4 2 4"/></svg>', what: 'La línea de transferencia se cortó, se rajó o se zafó.', todo: 'Es una emergencia. Venga de inmediato al hospital.' }
-  ];
+  // ---------- Contenido ----------
+  // Los textos (Antes de empezar, pasos y alarmas), los horarios, el teléfono y las bolsas están en contenido.js.
+  const { PREP, STEPS, DEFAULTS, CONCS, SCHEDULES } = window.CONTENIDO;
+  // Dibujo de cada alarma, por su clave (key en contenido.js). Una alarma nueva sin dibujo usa el de alerta.
+  const ALARM_ICONS = {
+    turbio: fluid('#c9b27a', '.9', '<g fill="#8a7440"><circle cx="26" cy="38" r="2"/><circle cx="36" cy="44" r="2"/><circle cx="30" cy="50" r="2"/><circle cx="40" cy="34" r="2"/></g>'),
+    sangre: fluid('#c0392b', '.65'),
+    nodrena: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 21h16"/><path d="M5 5l14 14"/></svg>',
+    fiebre: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0z"/><path d="M12 9v8"/></svg>',
+    dolor: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M8.5 9.5l2 1M15.5 9.5l-2 1M9 16c1.8-1.5 4.2-1.5 6 0"/></svg>',
+    orificio: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7" stroke-dasharray="2 3"/><path d="M12 15v6"/></svg>',
+    linea: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 12h6M15 12h6"/><path d="M10 8l2 4-2 4M14 8l-2 4 2 4"/></svg>'
+  };
+  const ALARMS = window.CONTENIDO.ALARMS.map(a => Object.assign({}, a, { icon: ALARM_ICONS[a.key] || I.alert }));
   const APP_NAME = 'Diálisis Contigo';
   // Versión: PRODUCCIÓN.GRANDE.RELEASE.MENOR (ver CLAUDE.md). Debe ser igual a VERSION en sw.js.
-  const APP_VERSION = '0.0.20.1';
+  const APP_VERSION = '0.0.21.1';
 
   // ---------- Configuración de cada familia ----------
   // Se llena en la configuración inicial y se guarda solo en este teléfono.
-  const DEFAULTS = { unit: 'Unidad de Diálisis Peritoneal', phone: '55 0000 0000' };
   // En la diálisis manual la bolsa siempre es de 2 litros.
   const BAG_ML = 2000;
-  // Concentraciones de la bolsa, por el color del tapón. Solo 1,5 % = amarillo está confirmado (video de referencia);
-  // los demás porcentajes y colores dependen de la marca y faltan por confirmar con la enfermera.
-  const CONCS = [
-    { key: '1.5', label: '1,5 %', color: '#f2c94c', name: 'amarillo' },
-    { key: '2.5', label: '2,5 %', color: '#3fae5a', name: 'verde' },
-    { key: '4.25', label: '4,25 %', color: '#d64545', name: 'rojo' }
-  ];
   const concLabel = k => { const c = CONCS.find(x => x.key === k); return c ? c.label : ''; };
   // Balance (ultrafiltración) de un recambio: lo que salió menos lo que entró. Sin volumen anotado, no hay balance.
   const ufOf = e => (Number(e.vol) ? Number(e.vol) - BAG_ML : null);
@@ -695,12 +564,6 @@ html.modo-app, html.modo-app body { height: 100%; margin: 0; }
   const lastConc = () => { const e = LOG.slice().sort((a, b) => b.t - a.t).find(x => CONCS.some(c => c.key === x.conc)); return e ? e.conc : CONCS[0].key; };
   const ufTotal = list => list.reduce((s, e) => s + (ufOf(e) || 0), 0);
   const fmtUF = n => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toLocaleString('es')} ml`;
-  const SCHEDULES = {
-    1: ['08:00'],
-    2: ['08:00', '20:00'],
-    3: ['07:00', '14:00', '21:00'],
-    4: ['07:00', '12:00', '17:00', '22:00']
-  };
   // Lo que "traería" el código QR del hospital en la simulación.
   const EXAMPLE = { patient: 'Rosa', carer: 'Su hija Ana', mode: 'manual', count: 4, times: SCHEDULES[4].slice(), bag: BAG_ML, unit: DEFAULTS.unit, phone: DEFAULTS.phone };
   const newDraft = () => ({ patient: '', carer: '', mode: 'manual', count: 4, times: SCHEDULES[4].slice(), bag: BAG_ML, unit: DEFAULTS.unit, phone: DEFAULTS.phone });
@@ -1113,6 +976,15 @@ html.modo-app, html.modo-app body { height: 100%; margin: 0; }
     on.forEach(r => { const [h, m] = r.h.split(':').map(Number); let d = h * 60 + m - mins; if (d <= 0) d += 1440; if (!best || d < best.d) best = { h: r.h, d }; });
     return best;
   }
+  // Recambio atrasado: horarios de hoy que pasaron hace más de LATE_MIN minutos y que no tienen un recambio anotado.
+  // Se compara cuántos horarios ya vencieron con cuántos recambios se anotaron hoy (cualquier aspecto del líquido).
+  const LATE_MIN = 120;
+  function lateExchange() {
+    const now = new Date(), mins = now.getHours() * 60 + now.getMinutes();
+    const due = CFG.times.slice().sort().filter(h => { const [a, b] = h.split(':').map(Number); return a * 60 + b + LATE_MIN <= mins; });
+    const done = LOG.filter(e => dayLabel(e.t) === 'Hoy').length;
+    return done < due.length ? { h: due[done], n: due.length - done } : null;
+  }
 
   const V = {
     home() {
@@ -1120,11 +992,13 @@ html.modo-app, html.modo-app body { height: 100%; margin: 0; }
       const today = LOG.filter(e => dayLabel(e.t) === 'Hoy').length;
       const goal = CFG.count;
       const inTxt = nr ? (nr.d >= 60 ? `en ${Math.floor(nr.d / 60)} h ${nr.d % 60} min` : `en ${nr.d} min`) : '';
+      const late = lateExchange();
       return shell('', `
         <div>
           <h2 class="scr">Hola, familia de ${esc(CFG.patient)}</h2>
           <p class="lead">Diálisis manual · ${CFG.count} ${CFG.count === 1 ? 'recambio' : 'recambios'} al día</p>
         </div>
+        ${late ? `<div class="late"><b>${I.alert} Recambio atrasado</b><span>El de las <b>${late.h}</b> todavía no está anotado${late.n > 1 ? ` (faltan ${late.n})` : ''}. Si no lo ha hecho, hágalo ahora. Si tiene dudas, llame al hospital.</span>${sayBtn(`Recambio atrasado. El de las ${late.h} todavía no está anotado. Si no lo ha hecho, hágalo ahora.`)}</div>` : ''}
         ${nr ? `<div class="next"><small>Próximo recambio</small><span class="t">${nr.h}</span><span class="sub">${inTxt}</span></div>` : ''}
         <div class="tiles">
           <button class="tile big" data-go="prep">${I.play}<span>Hacer un recambio</span></button>
@@ -1760,6 +1634,7 @@ html.modo-app, html.modo-app body { height: 100%; margin: 0; }
   // encienden otra vez y se lee el paso en el que iba (o el aviso de que el reloj terminó).
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { autoSleep(); return; }
+    if (S.screen === 'home' && !S.modal) render();   // al volver, revisa si hay un recambio atrasado
     stopAlarm();
     if (S.running || AUTO.on) { tick(); keepAwake(); }
     if (AUTO.on && S.screen === 'step') {
@@ -1772,6 +1647,8 @@ html.modo-app, html.modo-app body { height: 100%; margin: 0; }
   try { if (localStorage.getItem('dp-voz')) { localStorage.removeItem('dp-voz'); indexedDB.deleteDatabase('/vosk'); } } catch (e) {}
 
   const resumed = restoreProgress();
+  // En Inicio, la hora del próximo recambio y el aviso de atraso se actualizan cada minuto.
+  setInterval(() => { if (S.screen === 'home' && !S.modal && !document.hidden) render(); }, 60000);
   if (CFG) requestPersist();
   render();
   if (resumed) toast(S.practice ? 'Continuamos la práctica donde la dejó.' : 'Continuamos el recambio donde lo dejó.');

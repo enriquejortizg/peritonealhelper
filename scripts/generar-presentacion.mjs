@@ -11,6 +11,9 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const src = readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8');
+// La presentación es un solo archivo: contenido.js se copia dentro, en lugar de cargarlo aparte.
+const contenido = readFileSync(new URL('../docs/contenido.js', import.meta.url), 'utf8').trim();
+const inline = s => s.replace('<script src="contenido.js"></script>', () => `<script>\n${contenido}\n</script>`);
 const strip = s => s.replace(/<!-- solo-app[\s\S]*?<!-- \/solo-app -->\s*/g, '')
   // Lo marcado con <!-- solo-presentacion ... /solo-presentacion --> está comentado en la app y se activa aquí.
   .replace(/<!-- solo-presentacion[^\n]*\r?\n([\s\S]*?)\r?\n\/solo-presentacion -->/g, '$1');
@@ -24,7 +27,7 @@ const out = [
   '<meta name="claude:viewport-fit-sides" content="cover">',
   strip(head).replace(title, '').trim(),
   '',
-  strip(body).trim(),
+  inline(strip(body)).trim(),
   ''
 ].join('\n');
 

@@ -26,14 +26,14 @@ Hecho en 0.0.20.1 (ver "Hecho"). Nota: el registro **no se borra** nunca solo, p
 ocupa poco (unos 150 KB por año). Mi registro muestra los últimos 30 días y lo anterior va en la copia.
 
 ### 3. Uso diario
-- [ ] Aviso en Inicio cuando un recambio se atrasó (más de 2 h de su hora sin anotar nada).
+- [ ] Revisar con la enfermera el margen del aviso de recambio atrasado (`LATE_MIN`, hoy 2 h).
 - Descartado por el usuario: esconder "Ver video" cuando el paso no tiene video. Los botones se quedan.
 
 ### 4. Accesibilidad y código
 - [ ] `#app` tiene `aria-live="polite"` y se reescribe completo en cada `render()`: un lector de pantalla lee todo
   cada vez. Anunciar solo el título y mover el foco a él.
-- [ ] Separar el contenido (`PREP`, `STEPS`, `ALARMS`) en un `contenido.json`, para que la enfermera revise
-  solo textos y para tener versiones por hospital. Implica ajustar `sw.js`, la presentación y la prueba.
+- [ ] Versiones por hospital: hoy hay un solo `docs/contenido.js`. Si llegan otros hospitales, decidir cómo elegir
+  el suyo (por ejemplo, desde el código QR de configuración).
 - [ ] Más pruebas del registro (concentración con varias marcas, cambio de día a medianoche).
 
 ## Hecho
@@ -46,3 +46,6 @@ ocupa poco (unos 150 KB por año). Mi registro muestra los últimos 30 días y l
   "Guardar copia" y "Recuperar copia" (Ajustes y bienvenida); Mi registro muestra los últimos 30 días; resumen de
   los **últimos 7 días** (recambios, balance, peso y días con alarma) con la tendencia del peso, también en el
   resumen copiable; prueba nueva `tests/sw.test.js`.
+- [x] 0.0.21.1: aviso de **recambio atrasado** en Inicio (más de 2 h de su hora sin anotar; se puede escuchar);
+  **contenido separado** en `docs/contenido.js` (`PREP`, `STEPS`, `ALARMS`, `DEFAULTS`, `CONCS`, `SCHEDULES`), con instrucciones
+  para quien lo edite. Se eligió `.js` y no `.json`: carga sin esperas, permite comentarios y funciona en la presentación.

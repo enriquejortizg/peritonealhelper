@@ -1,7 +1,7 @@
 // Diálisis Contigo · Copyright (C) 2026 Enrique Ortiz · SPDX-License-Identifier: GPL-3.0-or-later
 // Service worker de Diálisis Contigo: guarda la app en el teléfono para que abra sin internet.
 // Debe ser igual a APP_VERSION en index.html (la prueba lo comprueba). Al cambiarla, los teléfonos descargan la app nueva.
-const VERSION = '0.0.20.1';
+const VERSION = '0.0.21.1';
 const APP_CACHE = 'app-' + VERSION;
 // Desde 0.0.20.1 las fuentes vienen con la app (fonts/); "fuentes" era la caché de las de Google.
 const OLD_FONT_CACHE = 'fuentes';
@@ -11,6 +11,7 @@ const NET_WAIT = 2500;
 const APP_FILES = [
   './',
   './index.html',
+  './contenido.js',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -50,27 +51,30 @@ self.addEventListener('fetch', event => {
 
   if (url.origin !== self.location.origin) return;
 
-  // Pantalla principal: intenta traer la versión nueva, pero si la red tarda más de NET_WAIT
-  // (mala señal) o falla, abre la guardada. Lo que llegue tarde de la red se guarda para la próxima vez.
-  if (req.mode === 'navigate') {
-    const net = fetch(req).then(res => {
-      if (res.ok) { const copy = res.clone(); caches.open(APP_CACHE).then(c => c.put('./index.html', copy)); }
-      return res;
-    });
-    event.waitUntil(net.catch(() => {}));
-    event.respondWith(new Promise(resolve => {
-      let done = false;
-      const useCache = () => caches.match('./index.html').then(hit => {
-        if (done) return;
-        if (hit) { done = true; resolve(hit); }
-        else net.then(r => { if (!done) { done = true; resolve(r); } }, () => {});   // nunca se guardó: esperar a la red
-      });
-      const timer = setTimeout(useCache, NET_WAIT);
-      net.then(res => { if (!done) { done = true; clearTimeout(timer); resolve(res); } }, () => { clearTimeout(timer); useCache(); });
-    }));
-    return;
-  }
+  // Pantalla principal y contenido.js: intenta traer la versión nueva, pero si la red tarda más de NET_WAIT
+  // (mala señal) o falla, usa la guardada. Lo que llegue tarde de la red se guarda para la próxima vez.
+  // Los dos se piden igual para que el código y el contenido sean de la misma versión.
+  if (req.mode === 'navigate') { fresh(event, req, './index.html'); return; }
+  if (url.pathname.endsWith('/contenido.js')) { fresh(event, req, './contenido.js'); return; }
 
   // Demás archivos de la app: primero lo guardado.
   event.respondWith(caches.match(req).then(hit => hit || fetch(req)));
 });
+
+function fresh(event, req, key) {
+  const net = fetch(req).then(res => {
+    if (res.ok) { const copy = res.clone(); caches.open(APP_CACHE).then(c => c.put(key, copy)); }
+    return res;
+  });
+  event.waitUntil(net.catch(() => {}));
+  event.respondWith(new Promise(resolve => {
+    let done = false;
+    const useCache = () => caches.match(key).then(hit => {
+      if (done) return;
+      if (hit) { done = true; resolve(hit); }
+      else net.then(r => { if (!done) { done = true; resolve(r); } }, () => {});   // nunca se guardó: esperar a la red
+    });
+    const timer = setTimeout(useCache, NET_WAIT);
+    net.then(res => { if (!done) { done = true; clearTimeout(timer); resolve(res); } }, () => { clearTimeout(timer); useCache(); });
+  }));
+}

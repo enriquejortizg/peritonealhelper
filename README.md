@@ -8,7 +8,8 @@ Guía paso a paso para que los familiares de pacientes hagan la diálisis perito
 
 | Archivo | Para qué sirve |
 |---|---|
-| `docs/index.html` | La app completa: pantallas, textos, dibujos y lógica. |
+| `docs/index.html` | La app: pantallas, dibujos y lógica. |
+| `docs/contenido.js` | El contenido: textos de "Antes de empezar", pasos y alarmas, horarios, teléfono y bolsas. Se puede revisar y cambiar sin tocar el código. |
 | `docs/manifest.json` | Nombre, colores e íconos. Hace que Chrome ofrezca "Instalar app". |
 | `docs/sw.js` | Guarda la app en el teléfono para que abra sin internet. |
 | `docs/icons/` | Íconos para la pantalla de inicio. |
@@ -55,22 +56,24 @@ Convierta la dirección de la app en un código QR con cualquier generador gratu
 
 ## Cambiar el contenido
 
-Todo el contenido está al principio del `<script>` de `docs/index.html`:
+Los textos y los datos del hospital están en `docs/contenido.js`, con instrucciones al principio del archivo:
 
 - `PREP`: la lista de "Antes de empezar".
 - `STEPS`: cada paso, con `title` (título), `text` (texto), `tip` (aviso, opcional) y `timer` (segundos, opcional).
-- `ALARMS`: las señales de alarma y qué hacer en cada una.
-- `APP_NAME`: el nombre de la app en pantalla (cámbielo también en `<title>` y en `docs/manifest.json`).
+- `ALARMS`: las señales de alarma y qué hacer en cada una (no cambie su `key`).
 - `DEFAULTS`: el teléfono y el nombre de la unidad que se proponen en la configuración.
+- `CONCS`: las concentraciones de las bolsas y el color de su tapón.
 - `SCHEDULES`: los horarios que se proponen según el número de recambios.
-- `EXAMPLE`: los datos que carga el código QR simulado.
+
+En `docs/index.html` quedan `APP_NAME` (el nombre en pantalla; cámbielo también en `<title>` y en `docs/manifest.json`) y `EXAMPLE` (los datos que carga el código QR simulado).
 
 Después de cambiar algo:
 
 1. Cambie la versión, con el mismo valor, en `APP_VERSION` (`docs/index.html`) y en `VERSION` (`docs/sw.js`). Formato PRODUCCIÓN.GRANDE.RELEASE.MENOR: el RELEASE sube con cada cambio que llega a `main` (0.0.3.1 → 0.0.4.1), y el MENOR sube al corregir un release que salió mal (0.0.3.1 → 0.0.3.2).
-2. Vuelva a generar la versión de presentación: `node scripts/generar-presentacion.mjs`.
-3. Haga commit y suba los cambios a `main` (`git push`).
-3. Los teléfonos reciben la versión nueva la próxima vez que abran la app con internet.
+2. Corra las pruebas (`node tests/flujo.test.js` y `node tests/sw.test.js`). Revisan, entre otras cosas, que cada paso use un dibujo que existe.
+3. Vuelva a generar la versión de presentación: `node scripts/generar-presentacion.mjs` (copia `contenido.js` dentro).
+4. Haga commit y suba los cambios a `main` (`git push`).
+5. Los teléfonos reciben la versión nueva la próxima vez que abran la app con internet.
 
 ## Lo que esta versión todavía no hace
 

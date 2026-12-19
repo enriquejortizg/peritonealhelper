@@ -3,8 +3,13 @@
 // Uso, desde la carpeta del repositorio: node tests/flujo.test.js
 const fs = require('fs');
 const path = require('path');
-const html = fs.readFileSync(process.argv[2] || path.join(__dirname, '..', 'docs', 'index.html'), 'utf8');
-const js = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+const htmlPath = process.argv[2] || path.join(__dirname, '..', 'docs', 'index.html');
+const html = fs.readFileSync(htmlPath, 'utf8');
+// El código de la app: contenido.js (aparte en la app, copiado dentro en la presentación) y el script principal.
+// Se deja fuera el script que registra el service worker.
+const blocks = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).filter(b => !/^\s*\/\/ Funcionamiento sin internet/.test(b));
+const CONTENIDO_SRC = html.includes('<script src="contenido.js"></script>') ? fs.readFileSync(path.join(path.dirname(htmlPath), 'contenido.js'), 'utf8') : '';
+const js = CONTENIDO_SRC + '\n' + blocks.join('\n');
 
 let appHTML = '', handler, toastMsg = '';
 const inputs = {}, store = {};
@@ -77,6 +82,18 @@ const NSTEPS = STEPS_SRC.match(/\{ pic:/g).length + (STEPS_SRC.match(/\{ title:/
   const swVer = (fs.readFileSync(path.join(__dirname, '..', 'docs', 'sw.js'), 'utf8').match(/VERSION = '([^']+)'/) || [])[1];
   ok(/^\d+\.\d+\.\d+\.\d+$/.test(appVer || '') && has('v' + appVer), `Se muestra la versión v${appVer} junto al título`);
   ok(appVer === swVer, `La versión de la app (${appVer}) es igual a la de sw.js (${swVer})`);
+
+  // Contenido separado (contenido.js): está completo y cada dibujo y alarma existe en el código.
+  const C = window.CONTENIDO;
+  const picKeys = new Set([...js.match(/const P = \{([\s\S]*?)\n  \};/)[1].matchAll(/^    (\w+): `/gm)].map(m => m[1]));
+  const iconKeys = new Set([...js.match(/const ALARM_ICONS = \{([\s\S]*?)\n  \};/)[1].matchAll(/^    (\w+): /gm)].map(m => m[1]));
+  ok(C && ['PREP', 'STEPS', 'ALARMS', 'DEFAULTS', 'CONCS', 'SCHEDULES'].every(k => C[k]), 'contenido.js trae los textos, los horarios, el teléfono y las bolsas');
+  const pics = C.STEPS.flatMap(s => [s.pic, ...(s.subs || []).map(x => x.pic).filter(Boolean)]);
+  const badPics = pics.filter(p => !picKeys.has(p));
+  ok(!badPics.length, `Cada paso usa un dibujo que existe${badPics.length ? ' (faltan: ' + badPics.join(', ') + ')' : ''}`);
+  ok(C.STEPS.every(s => s.title && (s.text || s.subs)) && C.PREP.every(p => p.label && p.items && p.items.length), 'Cada paso y cada punto de "Antes de empezar" tiene sus textos');
+  ok(C.ALARMS[0].key === 'turbio' && C.ALARMS[1].key === 'sangre' && C.ALARMS.every(a => iconKeys.has(a.key) && a.title && a.what && a.todo), 'Las alarmas empiezan por turbio y sangre, y cada una tiene dibujo y textos');
+  ok([1, 2, 3, 4].every(n => C.SCHEDULES[n] && C.SCHEDULES[n].length === n) && C.CONCS.length > 0 && C.DEFAULTS.phone, 'Hay horarios para 1 a 4 recambios, bolsas y teléfono');
 
   // Escuchar: pausar, continuar y detener
   const ss = speechSynthesis, sayText = () => appHTML.match(/data-say="([^"]*)"/)[1];
@@ -287,6 +304,22 @@ const NSTEPS = STEPS_SRC.match(/\{ pic:/g).length + (STEPS_SRC.match(/\{ title:/
   ok(has('Código leído') && has('Rosa'), 'El código simulado carga la configuración de ejemplo');
   click({ id: 'ob-save' });
   ok(has('Todo listo'), 'Guardar desde el código termina la configuración');
+
+  // Aviso de recambio atrasado en Inicio: se simula la hora del teléfono. Horarios de ejemplo: 07:00, 12:00, 17:00, 22:00.
+  const RealDate = Date;
+  const at = (h, m) => { const d = new RealDate(); d.setHours(h, m, 0, 0); const fixed = d.getTime(); global.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [fixed])); } static now() { return fixed; } }; };
+  at(8, 30); click({ data: { go: 'home' } });
+  ok(!has('Recambio atrasado'), 'A las 8:30 todavía no hay aviso (el de las 07:00 tiene 2 horas de margen)');
+  at(9, 5); click({ data: { go: 'home' } });
+  ok(has('Recambio atrasado') && has('El de las <b>07:00</b>') && !has('faltan'), 'A las 9:05 avisa que falta el recambio de las 07:00');
+  at(15, 0); click({ data: { go: 'home' } });
+  ok(has('El de las <b>07:00</b>') && has('(faltan 2)'), 'A las 15:00, sin nada anotado, faltan 2');
+  const d730 = new Date(); d730.setHours(7, 30, 0, 0);
+  await restore(JSON.stringify({ app: 'dialisis-contigo', log: [{ id: 'h730', t: d730.getTime(), aspect: 'claro', vol: 2000 }] }));
+  ok(has('El de las <b>12:00</b>') && !has('faltan'), 'Con un recambio anotado, el aviso pasa al de las 12:00');
+  at(13, 0); click({ data: { go: 'home' } });
+  ok(!has('Recambio atrasado'), 'Con el de la mañana anotado y dentro del margen, no hay aviso');
+  global.Date = RealDate;
 
   // Modo automático: lee cada paso y avanza cuando el familiar pasa la mano frente a la cámara, sin tocar el teléfono.
   navigator.mediaDevices = { getUserMedia: () => { CAM.open++; return Promise.resolve({ getTracks: () => [{ stop() { CAM.open--; } }] }); } };
