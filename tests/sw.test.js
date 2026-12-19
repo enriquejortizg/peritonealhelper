@@ -62,6 +62,20 @@ const open = () => fire('fetch', { request: { method: 'GET', mode: 'navigate', u
   NET.mode = 'sin';
   r = await open();
   ok(r.body === 'mas-nueva', 'Sin internet abre la versión guardada');
+  // contenido.js se pide igual que la pantalla principal, para que código y contenido sean de la misma versión.
+  ok(files.includes('./contenido.js'), 'contenido.js se guarda al instalar la app');
+  const getContenido = () => fire('fetch', { request: { method: 'GET', mode: 'no-cors', url: 'https://x/docs/contenido.js' } }).res;
+  NET.mode = 'rapida'; NET.body = 'contenido-red';
+  r = await getContenido();
+  ok(r.body === 'contenido-red', 'Con buena señal, contenido.js viene de la red');
+  await wait(20);
+  NET.mode = 'lenta'; NET.body = 'contenido-mas-nuevo';
+  r = await getContenido();
+  ok(r.body === 'contenido-red', 'Con mala señal, contenido.js sale de lo guardado sin esperar');
+  await wait(450);
+  NET.mode = 'sin';
+  r = await getContenido();
+  ok(r.body === 'contenido-mas-nuevo', 'Sin internet usa el contenido que llegó tarde la vez anterior');
 
   // Las fuentes vienen con la app: la app no las pide a Google (solo la versión de presentación).
   const html = fs.readFileSync(path.join(docs, 'index.html'), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
