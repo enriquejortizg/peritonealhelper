@@ -26,7 +26,7 @@ const app = {
     }
     return { scrollTop: 0, style: {}, set textContent(v) {} };
   },
-  addEventListener(t, f) { handler = f; }
+  addEventListener(t, f) { if (t === 'click') handler = f; }
 };
 global.document = {
   hidden: false, addEventListener(t, f) { if (t === 'visibilitychange') this.onvis = f; },
@@ -177,6 +177,12 @@ const NSTEPS = STEPS_SRC.match(/\{ pic:/g).length + (STEPS_SRC.match(/\{ title:/
   inputs['peso'] = '68.5';
   click({ data: { conc: '2.5' } });
   ok(has('data-conc="2.5" aria-pressed="true"') && attr('peso') === '68.5', 'Elegir otra concentración no borra el peso escrito');
+  click({ data: { unit: 'kg' } });
+  ok(has('Líquido que salió (kg)') && attr('vol') === '2.00' && /Equivale a <b>2[.,]?000 ml<\/b>/.test(appHTML), 'Cambiar a kg convierte 2000 ml a 2.00 kg y muestra la equivalencia');
+  click({ data: { adj: 'vol', d: '0.05' } });
+  click({ data: { unit: 'ml' } });
+  ok(attr('vol') === '2050', 'Subir 0.05 kg y volver a ml conserva 2050 ml');
+  click({ data: { adj: 'vol', d: '-50' } });
   click({ id: 'save' });
   const log1 = JSON.parse(store['dp-log']);
   ok(has('¡Recambio terminado!') && log1.length === 1 && log1[0].aspect === 'claro' && log1[0].vol === 2000 && log1[0].peso === 68.5 && log1[0].conc === '2.5', 'Probar varios colores deja una sola entrada con la última opción y guarda el peso y la concentración');
@@ -256,22 +262,24 @@ const NSTEPS = STEPS_SRC.match(/\{ pic:/g).length + (STEPS_SRC.match(/\{ title:/
   click({ data: { go: 'prep' } });
   for (let i = 0; i < 5; i++) click({ data: { check: String(i) } });
   click({ data: { go: 'step' } });
+  for (let i = 0; i < 80 && !has('<h2 class="scr">Primer lavado de manos</h2>'); i++) click({ id: 'next' });
+  click({ id: 't-toggle' });
+  ok(JSON.parse(store['dp-progress']).timer.running, 'Se guarda el progreso con el reloj corriendo');
+  boot();
+  ok(has('Primer lavado de manos') && has('id="t-toggle">Pausar') && toastMsg.includes('Continuamos'), 'Al reabrir la app sigue en el mismo paso con el reloj corriendo');
   for (let i = 0; i < 80 && !has('<h2 class="scr">Lavado de manos quirúrgico</h2>'); i++) click({ id: 'next' });
   ok(has('Lavado de manos quirúrgico') && has('data-act="home-ask"'), 'Durante el recambio, Inicio pide confirmación');
-  ok(has('class="substeps"') && has('<li>Palma con palma</li>') && has('Son 8 movimientos'), 'El paso con subpasos muestra primero el resumen');
-  click({ id: 't-toggle' });
+  ok(has('class="substeps"') && has('<li>Palma con palma</li>') && has('Son 8 movimientos') && !has('id="t-toggle"'), 'El paso con subpasos muestra primero el resumen (y el lavado quirúrgico no tiene reloj)');
   click({ id: 'next' });
   ok(has('Movimiento 1 de 8') && has('<h2 class="scr">Palma con palma</h2>') && /data-say="Movimiento 1 de 8. Palma con palma/.test(appHTML), 'Cada subpaso tiene su pantalla y se lee con Escuchar');
-  ok(has('id="t-toggle">Pausar'), 'El reloj del paso sigue corriendo en los subpasos');
   click({ id: 'next' });
-  ok(has('Movimiento 2 de 8') && has('id="t-toggle">Pausar'), 'Siguiente pasa al otro subpaso sin reiniciar el reloj');
+  ok(has('Movimiento 2 de 8'), 'Siguiente pasa al otro subpaso');
   click({ id: 'prev' });
   click({ id: 'prev' });
   ok(has('Son 8 movimientos') && !has('Movimiento 1 de 8'), 'Atrás vuelve del subpaso al resumen del paso');
   click({ id: 'next' });
-  ok(JSON.parse(store['dp-progress']).timer.running, 'Se guarda el progreso con el reloj corriendo');
   boot();
-  ok(has('Lavado de manos quirúrgico') && has('Movimiento 1 de 8') && has('id="t-toggle">Pausar') && toastMsg.includes('Continuamos'), 'Al reabrir la app sigue en el mismo subpaso con el reloj corriendo');
+  ok(has('Lavado de manos quirúrgico') && has('Movimiento 1 de 8') && toastMsg.includes('Continuamos'), 'Al reabrir la app sigue en el mismo subpaso');
   click({ data: { act: 'home-ask' } });
   ok(has('¿Volver al inicio?') && has('se perderá el progreso'), 'Inicio muestra la confirmación');
   click({ data: { act: 'modal-close' } });
@@ -349,9 +357,9 @@ const NSTEPS = STEPS_SRC.match(/\{ pic:/g).length + (STEPS_SRC.match(/\{ title:/
   ok(speechSynthesis.spoken[n0] && speechSynthesis.spoken[n0].text === 'Modo automático.', 'Lo primero que dice es "Modo automático." (no se corta el paso)');
   ok(typeof webkitSpeechRecognition === 'undefined' && !has('micrófono') && !has('Diga'), 'No usa el reconocimiento de voz ni habla del micrófono');
   await passHand();
-  ok(has('Póngase la mascarilla'), 'Pasar la mano mientras lee avanza al paso siguiente');
+  ok(has('Lave el lavamanos'), 'Pasar la mano mientras lee avanza al paso siguiente');
   let said = await finishSpeech();
-  ok(/Usted y el paciente. Debe tapar nariz y boca/.test(said) && /pase la mano una vez frente a la cámara de arriba/.test(said) && !/diga/i.test(said), 'Lee el paso y dice que pase la mano (no que diga «Siguiente»)');
+  ok(/Use jabón por todos lados/.test(said) && /pase la mano una vez frente a la cámara de arriba/.test(said) && !/diga/i.test(said), 'Lee el paso y dice que pase la mano (no que diga «Siguiente»)');
   ok(camOn() && has('Pase la mano una vez frente a la cámara'), 'Al terminar de leer, sigue mirando la cámara');
   await passHand();
   said = await finishSpeech();
