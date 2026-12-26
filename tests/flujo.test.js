@@ -349,9 +349,9 @@ const NSTEPS = STEPS_SRC.match(/\{ pic:/g).length + (STEPS_SRC.match(/\{ title:/
   ok(speechSynthesis.spoken[n0] && speechSynthesis.spoken[n0].text === 'Modo automático.', 'Lo primero que dice es "Modo automático." (no se corta el paso)');
   ok(typeof webkitSpeechRecognition === 'undefined' && !has('micrófono') && !has('Diga'), 'No usa el reconocimiento de voz ni habla del micrófono');
   await passHand();
-  ok(has('Póngase la mascarilla'), 'Pasar la mano mientras lee avanza al paso siguiente');
+  ok(has('Lave el lavamanos'), 'Pasar la mano mientras lee avanza al paso siguiente');
   let said = await finishSpeech();
-  ok(/Usted y el paciente. Debe tapar nariz y boca/.test(said) && /pase la mano una vez frente a la cámara de arriba/.test(said) && !/diga/i.test(said), 'Lee el paso y dice que pase la mano (no que diga «Siguiente»)');
+  ok(/Use jabón por todos lados/.test(said) && /pase la mano una vez frente a la cámara de arriba/.test(said) && !/diga/i.test(said), 'Lee el paso y dice que pase la mano (no que diga «Siguiente»)');
   ok(camOn() && has('Pase la mano una vez frente a la cámara'), 'Al terminar de leer, sigue mirando la cámara');
   await passHand();
   said = await finishSpeech();
