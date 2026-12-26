@@ -17,8 +17,7 @@ Al terminar un punto, márquelo con `[x]`, anote la versión y muévalo a "Hecho
 
 ### 1. Datos clínicos del registro
 - [ ] Confirmar con la enfermera los porcentajes y colores de `CONCS` (solo 1,5 % = amarillo está confirmado).
-- [ ] **Pedir lo que marca la balanza** en lugar de "ml" y convertir (falta que la enfermera diga cómo:
-  peso de la bolsa vacía, 1 g ≈ 1 ml).
+- [ ] Confirmar con la enfermera si ajustar `SCALE.density` (hoy `1` g/ml) o `SCALE.tareG` (peso de bolsa vacía, hoy `0` g) en `docs/contenido.js`.
 - [ ] Revisar con la enfermera si agregar el aspecto "con hilos o fibrina" y la presión arterial (opcional).
 
 ### 2. Sin internet y datos guardados
@@ -49,3 +48,4 @@ ocupa poco (unos 150 KB por año). Mi registro muestra los últimos 30 días y l
 - [x] 0.0.21.1: aviso de **recambio atrasado** en Inicio (más de 2 h de su hora sin anotar; se puede escuchar);
   **contenido separado** en `docs/contenido.js` (`PREP`, `STEPS`, `ALARMS`, `DEFAULTS`, `CONCS`, `SCHEDULES`), con instrucciones
   para quien lo edite. Se eligió `.js` y no `.json`: carga sin esperas, permite comentarios y funciona en la presentación.
+- [x] 0.0.22.1: ajustes tras revisar el video de referencia (mascarilla antes del lavamanos, agarre de líneas, desconexión, pinza, pie de amigo, cámara azul yodada, paño/servilleta); se quita el reloj de 5 min en el lavado quirúrgico; dibujo nuevo de línea cerrada (`lineclosed`); ingreso en **kg (balanza) o ml** con conversión automática en Anotar (`SCALE` en `contenido.js`).

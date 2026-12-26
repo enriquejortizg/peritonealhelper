@@ -92,10 +92,10 @@ window.CONTENIDO = (function () {
     { pic: 'trash', title: 'Aparte o bote el paño', text: 'Si es servilleta, bótela. Si es pañito de tela, apártelo para lavar. No lo vuelva a usar en este recambio.' },
     { pic: 'hands', title: 'Segundo lavado de manos', text: 'Use agua y jabón. Enjuague con las manos hacia arriba, sin sacudir. Séquese con una servilleta o pañito limpio y cierre el grifo con ella.', tip: 'Este lavado es para abrir el empaque y preparar la línea.', timer: 60, timerLabel: WASH },
     { pic: 'pack', title: 'Abra el empaque', text: 'Rásguelo por la primera pestaña. Si no se abre todo, use la segunda. Deje el material a su derecha, para no tumbar nada al sacarlo.', tip: 'Todavía no saque nada.' },
-    { pic: 'line', title: 'Prepare la línea del paciente', text: 'Ponga un pañito limpio. Saque la línea de la fajita y póngala encima. Déjela lista: después del lavado solo tendrá que agarrarla y conectar.', tip: 'Revise que la línea esté cerrada: las dos marcas quedan alineadas. El paciente puede ayudar.' },
+    { pic: 'lineclosed', title: 'Prepare la línea del paciente', text: 'Ponga un pañito limpio. Saque la línea de la fajita y póngala encima. Déjela lista: después del lavado solo tendrá que agarrarla y conectar.', tip: 'Revise que la línea esté cerrada: las dos marcas quedan alineadas. El paciente puede ayudar.' },
     { pic: 'look', title: 'Mire el orificio', text: 'Mire la piel donde sale el catéter. No debe tener costras, líquido ni pus.', tip: 'Si ve líquido, pus o la piel roja, avise a la doctora.' },
     { pic: 'line', title: 'Rocíe la línea con alcohol', text: 'La línea que está sobre el pañito.' },
-    { pic: 'hands', title: 'Lavado de manos quirúrgico', text: 'Use agua y jabón durante 5 minutos. Tenga las manos a la altura del pecho. Haga cada movimiento 10 veces.', tip: 'Puede cerrar el grifo mientras frota. Si le falta jabón, ponga un poco más.', timer: 5 * 60, timerLabel: 'Lave hasta que termine el reloj', subLabel: 'Movimiento',
+    { pic: 'hands', title: 'Lavado de manos quirúrgico', text: 'Use agua y jabón. Tenga las manos a la altura del pecho. Haga cada movimiento 10 veces.', tip: 'Puede cerrar el grifo mientras frota. Si le falta jabón, ponga un poco más.', subLabel: 'Movimiento',
       subs: [
         { title: 'Palma con palma', text: 'Hágalo 10 veces.' },
         { title: 'Palma con dorso', text: 'En las dos manos. Hágalo 10 veces.' },
@@ -177,5 +177,10 @@ window.CONTENIDO = (function () {
     4: ['07:00', '12:00', '17:00', '22:00']
   };
 
-  return { PREP, STEPS, ALARMS, DEFAULTS, CONCS, SCHEDULES };
+  // Conversión de balanza (kg) a ml para la bolsa de drenaje.
+  // density: densidad del líquido drenado en g/ml (estándar clínico: 1 g = 1 ml; el líquido peritoneal real es ~1,01 g/ml).
+  // tareG: peso de la bolsa vacía en gramos si el hospital pide restarlo (0 si se anota el peso directo).
+  const SCALE = { density: 1, tareG: 0 };
+
+  return { PREP, STEPS, ALARMS, DEFAULTS, CONCS, SCHEDULES, SCALE };
 })();

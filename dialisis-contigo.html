@@ -428,10 +428,10 @@ window.CONTENIDO = (function () {
     { pic: 'trash', title: 'Aparte o bote el paño', text: 'Si es servilleta, bótela. Si es pañito de tela, apártelo para lavar. No lo vuelva a usar en este recambio.' },
     { pic: 'hands', title: 'Segundo lavado de manos', text: 'Use agua y jabón. Enjuague con las manos hacia arriba, sin sacudir. Séquese con una servilleta o pañito limpio y cierre el grifo con ella.', tip: 'Este lavado es para abrir el empaque y preparar la línea.', timer: 60, timerLabel: WASH },
     { pic: 'pack', title: 'Abra el empaque', text: 'Rásguelo por la primera pestaña. Si no se abre todo, use la segunda. Deje el material a su derecha, para no tumbar nada al sacarlo.', tip: 'Todavía no saque nada.' },
-    { pic: 'line', title: 'Prepare la línea del paciente', text: 'Ponga un pañito limpio. Saque la línea de la fajita y póngala encima. Déjela lista: después del lavado solo tendrá que agarrarla y conectar.', tip: 'Revise que la línea esté cerrada: las dos marcas quedan alineadas. El paciente puede ayudar.' },
+    { pic: 'lineclosed', title: 'Prepare la línea del paciente', text: 'Ponga un pañito limpio. Saque la línea de la fajita y póngala encima. Déjela lista: después del lavado solo tendrá que agarrarla y conectar.', tip: 'Revise que la línea esté cerrada: las dos marcas quedan alineadas. El paciente puede ayudar.' },
     { pic: 'look', title: 'Mire el orificio', text: 'Mire la piel donde sale el catéter. No debe tener costras, líquido ni pus.', tip: 'Si ve líquido, pus o la piel roja, avise a la doctora.' },
     { pic: 'line', title: 'Rocíe la línea con alcohol', text: 'La línea que está sobre el pañito.' },
-    { pic: 'hands', title: 'Lavado de manos quirúrgico', text: 'Use agua y jabón durante 5 minutos. Tenga las manos a la altura del pecho. Haga cada movimiento 10 veces.', tip: 'Puede cerrar el grifo mientras frota. Si le falta jabón, ponga un poco más.', timer: 5 * 60, timerLabel: 'Lave hasta que termine el reloj', subLabel: 'Movimiento',
+    { pic: 'hands', title: 'Lavado de manos quirúrgico', text: 'Use agua y jabón. Tenga las manos a la altura del pecho. Haga cada movimiento 10 veces.', tip: 'Puede cerrar el grifo mientras frota. Si le falta jabón, ponga un poco más.', subLabel: 'Movimiento',
       subs: [
         { title: 'Palma con palma', text: 'Hágalo 10 veces.' },
         { title: 'Palma con dorso', text: 'En las dos manos. Hágalo 10 veces.' },
@@ -513,7 +513,12 @@ window.CONTENIDO = (function () {
     4: ['07:00', '12:00', '17:00', '22:00']
   };
 
-  return { PREP, STEPS, ALARMS, DEFAULTS, CONCS, SCHEDULES };
+  // Conversión de balanza (kg) a ml para la bolsa de drenaje.
+  // density: densidad del líquido drenado en g/ml (estándar clínico: 1 g = 1 ml; el líquido peritoneal real es ~1,01 g/ml).
+  // tareG: peso de la bolsa vacía en gramos si el hospital pide restarlo (0 si se anota el peso directo).
+  const SCALE = { density: 1, tareG: 0 };
+
+  return { PREP, STEPS, ALARMS, DEFAULTS, CONCS, SCHEDULES, SCALE };
 })();
 </script>
 <script>
@@ -628,6 +633,14 @@ window.CONTENIDO = (function () {
       <path d="M18 92h124l-10 18H28z" fill="currentColor" fill-opacity=".15"/>
       <path d="M30 86c0-24 20-34 40-34s34 10 34 22-14 14-24 8"/><rect x="104" y="78" width="22" height="12" rx="4" fill="currentColor" fill-opacity=".3"/>
       <path d="M124 24l8 12M136 20v14M146 26l-8 10" stroke-width="4"/></svg>`,
+    lineclosed: `<svg viewBox="0 0 160 120" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M10 66h28" stroke-width="6"/>
+      <rect x="38" y="48" width="40" height="36" rx="8" fill="currentColor" fill-opacity=".1"/>
+      <rect x="78" y="52" width="38" height="28" rx="6" fill="#2f6fd6" fill-opacity=".22"/>
+      <rect x="116" y="56" width="24" height="20" rx="5" fill="currentColor" fill-opacity=".18"/>
+      <path d="M54 66h18M84 66h18" stroke="#2fa35a" stroke-width="6"/>
+      <path d="M78 30v12M73 37l5 5 5-5" stroke="#2fa35a" stroke-width="3.5"/>
+      <circle cx="132" cy="28" r="13" fill="#2fa35a" stroke="none"/><path d="M126 28l4 4 8-8" stroke="#fff" stroke-width="3.5"/></svg>`,
     handsup: `<svg viewBox="0 0 160 120" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
       <path d="M50 112V64c0-5 4-9 9-9h2V30c0-4 3-7 7-7s7 3 7 7v25"/><path d="M75 52V22c0-4 3-7 7-7s7 3 7 7v32"/>
       <path d="M89 50V28c0-4 3-7 7-7s7 3 7 7v40c0 26-14 44-30 44"/><path d="M128 54V24M118 34l10-12 10 12"/></svg>`,
@@ -716,6 +729,11 @@ window.CONTENIDO = (function () {
   // ---------- Configuración de cada familia ----------
   // Se llena en la configuración inicial y se guarda solo en este teléfono.
   // En la diálisis manual la bolsa siempre es de 2 litros.
+  const SCALE = window.CONTENIDO.SCALE || { density: 1, tareG: 0 };
+  const kgToMl = kg => Math.max(0, Math.round((kg * 1000 - (SCALE.tareG || 0)) / (SCALE.density || 1)));
+  const mlToKg = ml => Math.max(0, Math.round(((ml * (SCALE.density || 1) + (SCALE.tareG || 0)) / 1000) * 100) / 100);
+  const loadUnit = () => { try { return localStorage.getItem('dp-unit') === 'kg' ? 'kg' : 'ml'; } catch (e) { return 'ml'; } };
+  const saveUnit = u => { try { localStorage.setItem('dp-unit', u); } catch (e) {} };
   const BAG_ML = 2000;
   const concLabel = k => { const c = CONCS.find(x => x.key === k); return c ? c.label : ''; };
   // Balance (ultrafiltración) de un recambio: lo que salió menos lo que entró. Sin volumen anotado, no hay balance.
@@ -758,7 +776,7 @@ window.CONTENIDO = (function () {
   const S = {
     screen: CFG ? 'home' : 'welcome', step: 0, sub: 0, checks: PREP.map(() => false), large: false,
     timer: null, remaining: 0, total: 0, running: false, done: false,
-    reg: { vol: BAG_ML, peso: '', conc: '1.5' }, aspect: 'claro', alarmOpen: null,
+    reg: { vol: BAG_ML, peso: '', conc: '1.5', unit: loadUnit() }, aspect: 'claro', alarmOpen: null,
     draft: newDraft(), fromSummary: false, fromQR: false, practice: false, confirmReset: false, scanT: null,
     session: null, modal: null, endAt: 0, announced: true, wake: null
   };
@@ -1271,13 +1289,23 @@ window.CONTENIDO = (function () {
     register() {
       const normal = S.aspect === 'claro', a = ALARMS.find(x => x.key === S.aspect);
       if (!CONCS.some(c => c.key === S.reg.conc)) S.reg.conc = lastConc();
+      const kg = S.reg.unit === 'kg';
+      const val = kg ? mlToKg(S.reg.vol).toFixed(2) : S.reg.vol;
+      const stepD = kg ? '0.05' : '50';
       return shell('Anotar', `
         ${normal ? '<div class="banner ok"><b>El líquido se ve normal</b><span>Ahora anote cuánto salió.</span></div>'
           : `<div class="banner alarm"><b>Atención: ${a.title.toLowerCase()}</b><span>Anote cuánto salió. Al equipo le sirve saberlo.</span></div>`}
         <div class="field">
-          <label for="vol">Líquido que salió (ml)</label>
-          <div class="stepper"><button data-adj="vol" data-d="-50" aria-label="Menos 50">−</button><input id="vol" inputmode="numeric" value="${S.reg.vol}"><button data-adj="vol" data-d="50" aria-label="Más 50">+</button></div>
-          <span class="hint">Pese la bolsa de drenaje y anote cuántos ml salieron. Entraron ${BAG_ML.toLocaleString('es')} ml.</span>
+          <span class="flabel" id="unit-l">¿Cómo midió la bolsa?</span>
+          <div class="seg" role="group" aria-labelledby="unit-l">
+            <button data-unit="ml" aria-pressed="${!kg}">En ml</button>
+            <button data-unit="kg" aria-pressed="${kg}">En kg (balanza)</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="vol">Líquido que salió (${kg ? 'kg' : 'ml'})</label>
+          <div class="stepper"><button data-adj="vol" data-d="-${stepD}" aria-label="Menos ${stepD}">−</button><input id="vol" inputmode="${kg ? 'decimal' : 'numeric'}" value="${val}"><button data-adj="vol" data-d="${stepD}" aria-label="Más ${stepD}">+</button></div>
+          <span class="hint" id="vol-hint">${kg ? `Equivale a <b>${S.reg.vol.toLocaleString('es')} ml</b> (1 kg = ${kgToMl(1).toLocaleString('es')} ml). ` : 'Pese la bolsa de drenaje y anote cuántos ml salieron. '}Entraron ${BAG_ML.toLocaleString('es')} ml.</span>
         </div>
         <div class="field">
           <span class="flabel" id="conc-l">Bolsa que usó (color del tapón)</span>
@@ -1567,6 +1595,7 @@ window.CONTENIDO = (function () {
     if (screen !== 'step') resetTimer(0);
     if (screen === 'register') {
       S.reg.vol = CFG.bag;
+      S.reg.unit = loadUnit();
       const last = LOG.slice().reverse().find(e => e.peso);
       S.reg.peso = last ? last.peso : '';
       S.reg.conc = lastConc();
@@ -1638,12 +1667,21 @@ window.CONTENIDO = (function () {
       return;
     }
     if (t.dataset.conc) { readReg(); S.reg.conc = t.dataset.conc; render(); return; }
+    if (t.dataset.unit) { readReg(); S.reg.unit = t.dataset.unit; saveUnit(S.reg.unit); render(); return; }
     if (t.dataset.adj) {
       const k = t.dataset.adj, d = parseFloat(t.dataset.d);
       readReg();
+      const inp = app.querySelector('#' + k);
+      if (k === 'vol' && S.reg.unit === 'kg') {
+        const nkg = Math.max(0, Math.round((mlToKg(S.reg.vol) + d) * 100) / 100);
+        S.reg.vol = kgToMl(nkg);
+        if (inp) inp.value = nkg.toFixed(2);
+        updateVolHint();
+        return;
+      }
       const base = S.reg[k] === '' ? (k === 'peso' ? 60 : CFG.bag) : S.reg[k];
       S.reg[k] = Math.max(0, Math.round((base + d) * 10) / 10);
-      const inp = app.querySelector('#' + k); if (inp) inp.value = k === 'peso' ? S.reg[k].toFixed(1) : S.reg[k];
+      if (inp) inp.value = k === 'peso' ? S.reg[k].toFixed(1) : S.reg[k];
       return;
     }
     switch (t.id) {
@@ -1779,9 +1817,19 @@ window.CONTENIDO = (function () {
     };
     inp.click();
   }
+  function updateVolHint() {
+    const h = app.querySelector('#vol-hint');
+    if (h && S.reg.unit === 'kg') h.innerHTML = `Equivale a <b>${S.reg.vol.toLocaleString('es')} ml</b> (1 kg = ${kgToMl(1).toLocaleString('es')} ml). Entraron ${BAG_ML.toLocaleString('es')} ml.`;
+  }
+  app.addEventListener('input', e => {
+    if (e.target && e.target.id === 'vol' && S.reg.unit === 'kg') { readReg(); updateVolHint(); }
+  });
   function readReg() {
     const v = app.querySelector('#vol'), p = app.querySelector('#peso');
-    if (v) { const n = parseInt(v.value, 10); if (!isNaN(n)) S.reg.vol = n; }
+    if (v) {
+      const n = parseFloat(String(v.value).replace(',', '.'));
+      if (!isNaN(n)) S.reg.vol = S.reg.unit === 'kg' ? kgToMl(n) : Math.max(0, Math.round(n));
+    }
     if (p) { const n = parseFloat(String(p.value).replace(',', '.')); S.reg.peso = isNaN(n) ? '' : n; }
   }
 
